@@ -1,0 +1,246 @@
+# API contracts
+
+What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
+
+Only `GET /api/health` exists today. Each section names the step that builds it.
+
+## Rules for every route
+
+- Every route starts with `/api` and uses JSON, except file upload and chat streaming.
+- Every route needs a signed-in session, except `/api/health` and `/api/auth/sign-in`.
+- The session is an HttpOnly cookie. There is no user ID in any request about "me".
+- Routes that change data also check that the request came from our own site.
+- **Facts are fields.** The screen reads `status: "approved"`. It never searches a sentence for the word "approved".
+- Dates are `YYYY-MM-DD`. Times are UTC, such as `2026-12-30T14:05:00Z`. Money is whole cents. IDs are UUIDs.
+- Lists return `{"items": [...], "next_cursor": null}`.
+
+### Errors
+
+Every error has the same shape:
+
+```json
+{
+  "error": {
+    "code": "insufficient_balance",
+    "message": "You have 2 annual days left and this request needs 3.",
+    "fields": { "end_date": "Choose an earlier date." }
+  }
+}
+```
+
+`code` is for the program, `message` is for the person, and `fields` appears only for form errors. Internal details stay in the server log.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 401 | `not_signed_in`, `wrong_credentials` | No session, or a failed sign-in |
+| 403 | `forbidden` | The role may never do this |
+| 404 | `not_found` | It doesn't exist, or it isn't yours to see |
+| 409 | `invalid_status_change`, `already_answered` | The record has moved on |
+| 422 | `invalid_input`, `reason_required` | A field is missing or wrong |
+| 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days` | A leave rule failed |
+| 429 | `too_many_attempts` | Too many requests or sign-in attempts |
+| 503 | `assistant_unavailable` | The model or a service is down |
+
+## Sign-in (step 3)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `POST /api/auth/sign-in` | `email`, `password` | The user, and sets the cookie |
+| `POST /api/auth/sign-out` | Nothing | `204` |
+| `GET /api/auth/me` | Nothing | The user |
+| `POST /api/auth/change-password` | `current_password`, `new_password` | `204` |
+
+```json
+{
+  "id": "0b6f...",
+  "name": "Sara Khan",
+  "email": "sara@example.com",
+  "role": "employee",
+  "must_change_password": false
+}
+```
+
+`role` is `employee`, `manager`, `hr_admin` or `system_admin`. There is no registration route. A wrong email and a wrong password give the same answer, so nobody can test which emails exist.
+
+## Accounts (step 3)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `GET /api/accounts` | Nothing | List of accounts |
+| `POST /api/accounts` | `employee_id`, `email`, `role` | Account and a one-time `temporary_password` |
+| `PATCH /api/accounts/{id}` | `role` or `active` | Account |
+| `POST /api/accounts/{id}/reset-password` | Nothing | A one-time `temporary_password` |
+
+## Employee information (step 4)
+
+| Route | Returns |
+|---|---|
+| `GET /api/me/profile` | `name`, `department`, `job_title`, `manager_name`, `phone`, `address` |
+| `PATCH /api/me/contact` | Sends `phone` or `address`. Returns the profile |
+| `GET /api/me/leave-balance?year=2027` | Balance for each leave type |
+| `GET /api/me/payroll?period=2026-12` | One summary. Without `period`, the latest |
+| `GET /api/team` | Direct reports |
+| `GET /api/employees/{id}/profile` | Same as `/me/profile`, without `phone` and `address` for managers |
+| `GET /api/employees/{id}/leave-balance?year=2027` | Same as `/me/leave-balance` |
+
+There is no route for another person's payroll, and no route that changes payroll.
+
+```json
+{
+  "year": 2027,
+  "balances": [
+    {
+      "leave_type": "annual",
+      "allowance_days": 20,
+      "carried_days": 3,
+      "carried_expire_on": "2027-03-31",
+      "used_days": 4,
+      "reserved_days": 2,
+      "remaining_days": 17
+    }
+  ]
+}
+```
+
+`remaining_days` = `allowance_days` + `carried_days` - `used_days` - `reserved_days`. After `carried_expire_on`, unused carried days no longer count. Unpaid leave has no balance, so it isn't listed.
+
+```json
+{
+  "period": "2026-12",
+  "gross_cents": 620000,
+  "deductions_cents": 148000,
+  "net_cents": 472000,
+  "currency": "CAD",
+  "pay_date": "2026-12-31",
+  "bank_account_last4": "4821"
+}
+```
+
+## Support tickets (step 4)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `POST /api/tickets` | `category`, `summary` | Ticket |
+| `GET /api/tickets` | Nothing | Own tickets, or all for HR |
+| `GET /api/tickets/{id}` | Nothing | Ticket |
+| `PATCH /api/tickets/{id}` | `status`, `reply` | Ticket |
+
+```json
+{
+  "id": "5d1e...",
+  "reference": "HR-2026-0042",
+  "category": "payroll",
+  "summary": "My December summary is missing.",
+  "status": "open",
+  "reply": null,
+  "created_at": "2026-12-30T14:05:00Z"
+}
+```
+
+`category` is `policy`, `leave`, `payroll` or `other`. `status` is `open`, `in_progress` or `resolved`.
+
+## Leave requests (step 5)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `POST /api/leave-requests/check` | `leave_type`, `start_date`, `end_date` | Working days and problems. Saves nothing |
+| `POST /api/leave-requests` | Same, plus optional `note` and `replaces_id` | Request with status `draft` |
+| `GET /api/leave-requests?scope=own` | `scope`: `own`, `team`, `assigned` or `all` | List |
+| `GET /api/leave-requests/{id}` | Nothing | Request and its history |
+| `POST /api/leave-requests/{id}/submit` | `Idempotency-Key` header | Request |
+| `POST /api/leave-requests/{id}/withdraw` | Nothing | Request |
+| `POST /api/leave-requests/{id}/decision` | `decision`, optional `comment` | Request |
+| `POST /api/leave-requests/{id}/approver` | `approver_id` | Request |
+| `POST /api/leave-requests/{id}/override` | `decision`, `reason` | Request |
+
+`replaces_id` names the request whose dates are being changed. [RULES.md](RULES.md#changing-the-dates) says what happens to the old one.
+
+`leave_type` is `annual`, `sick` or `unpaid`. `decision` is `approved` or `rejected`.
+
+**Sending the same `Idempotency-Key` twice returns the first result.** A double click or a retry can't create a second submission.
+
+```json
+{
+  "id": "9f2c...",
+  "status": "pending_approval",
+  "leave_type": "annual",
+  "start_date": "2027-01-04",
+  "end_date": "2027-01-06",
+  "working_days": 3,
+  "note": null,
+  "replaces_id": null,
+  "requester": { "id": "0b6f...", "name": "Sara Khan" },
+  "approver": { "id": "77aa...", "name": "Maya Chen" },
+  "decision": null,
+  "submitted_at": "2026-12-30T14:05:00Z"
+}
+```
+
+After a decision, `decision` holds `decided_by`, `decided_at`, `comment` and `is_override`.
+
+The check route returns every problem at once, so the person can fix them together:
+
+```json
+{
+  "working_days": 3,
+  "allowed": false,
+  "problems": [
+    {
+      "code": "insufficient_balance",
+      "message": "You have 2 annual days left and this request needs 3."
+    }
+  ]
+}
+```
+
+## Messages and audit (step 5)
+
+| Route | Returns |
+|---|---|
+| `GET /api/notifications` | Own messages |
+| `POST /api/notifications/{id}/read` | `204` |
+| `GET /api/audit?action=&person_id=&from=&to=` | Audit records the role may see |
+
+An audit record has `at`, `actor`, `action`, `record_type`, `record_id`, `result` (`allowed`, `denied` or `failed`) and `reason`. No route changes or deletes one.
+
+## Policies (step 6)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `GET /api/policies` | Nothing | Published policies the person may read. HR also sees drafts and retired ones |
+| `GET /api/policies/{id}` | Nothing | Policy and its sections |
+| `GET /api/policies/search?q=` | Nothing | Matching sections with scores |
+| `POST /api/policies` | File, `title`, `version`, `effective_date`, `readers` | Policy with status `draft` |
+| `POST /api/policies/{id}/publish` | Nothing | Policy. Retires the older version |
+| `POST /api/policies/{id}/retire` | Nothing | Policy |
+
+`readers` is `everyone`, `managers` or `hr`, and is required. See [RULES.md](RULES.md#who-can-read-a-policy).
+
+## Chat (steps 7 and 8)
+
+| Route | Sends | Returns |
+|---|---|---|
+| `POST /api/chats` | Nothing | New chat |
+| `GET /api/chats` | Nothing | Own chats |
+| `GET /api/chats/{id}` | Nothing | Messages, sources and steps |
+| `DELETE /api/chats/{id}` | Nothing | `204` |
+| `POST /api/chats/{id}/messages` | `text` | Stream |
+| `POST /api/chats/{id}/actions/{action_id}` | `answer`: `confirm` or `cancel` | Stream |
+
+- The browser sends only the new message. The server loads the earlier ones itself, so nobody can invent chat history.
+- The answer to a Confirm card carries only the action's ID. The server uses the details it saved, never details sent back by the browser.
+- An action can be answered once, only by its owner, and expires after 30 minutes. The leave rules are checked again before saving.
+
+**Stream format:** Server-Sent Events in the Vercel AI SDK's [UI message stream](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), with the header `x-vercel-ai-ui-message-stream: v1`. We use these parts:
+
+| Part | Meaning on screen |
+|---|---|
+| `start`, `finish` | The answer begins and ends |
+| `text-start`, `text-delta`, `text-end` | The answer's text |
+| `data-step` | One line in the Steps panel, updated as it runs |
+| `source-document` | One entry in the Sources panel |
+| `tool-input-available`, `tool-approval-request` | The Confirm card |
+| `tool-output-available` | The saved request or ticket, as fields |
+| `error` | A plain message that is safe to show |
+
+Both engines must send the same parts, so the screen never knows which one is running.

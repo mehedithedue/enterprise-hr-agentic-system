@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+
+/* The meaning of each colour is in docs/DESIGN.md. */
+@theme {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+
+  --color-page: #fafafa;
+  --color-card: #ffffff;
+  --color-raised: #f4f4f5;
+  --color-line: rgb(23 23 23 / 0.08);
+
+  --color-ink: #171717;
+  --color-ink-secondary: #525252;
+  --color-ink-muted: #6b6b6b;
+
+  --color-accent: #0e5a6b;
+
+  --color-approved: #15803d;
+  --color-pending: #a16207;
+  --color-rejected: #dc2626;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  @apply bg-page font-sans text-ink antialiased;
+}

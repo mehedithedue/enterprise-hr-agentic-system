@@ -1,0 +1,30 @@
+"""Every table. Importing this package registers them all, which migrations rely on."""
+
+from app.models.audit import AuditRecord, AuditResult
+from app.models.leave import Holiday, LeaveAllowance, LeaveRequest, LeaveStatus, LeaveType
+from app.models.payroll import PayrollSummary
+from app.models.people import Account, Department, Employee, Role
+from app.models.policies import Policy, PolicySection, PolicyStatus, Readers
+from app.models.tickets import Ticket, TicketCategory, TicketStatus
+
+__all__ = [
+    "Account",
+    "AuditRecord",
+    "AuditResult",
+    "Department",
+    "Employee",
+    "Holiday",
+    "LeaveAllowance",
+    "LeaveRequest",
+    "LeaveStatus",
+    "LeaveType",
+    "PayrollSummary",
+    "Policy",
+    "PolicySection",
+    "PolicyStatus",
+    "Readers",
+    "Role",
+    "Ticket",
+    "TicketCategory",
+    "TicketStatus",
+]
