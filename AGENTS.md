@@ -53,3 +53,17 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 - **TypeScript:** strict, no `any`. Screens show fields from the API and never work out permissions or balances.
 - **Comments** explain why, not what.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat(leave): refuse overlapping requests`.
+
+## Agent skills
+
+### Issue tracker
+
+`docs/TASKS.md` is the main list. Specs and tickets for big tasks go in `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default names. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
