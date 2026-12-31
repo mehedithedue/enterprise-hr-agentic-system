@@ -1,6 +1,6 @@
 # Tasks
 
-Work from top to bottom. Step 5 sits after step 7 on purpose: 4 (MVP), 6 (policy search), 7 (assistant), 5 (leave extras), 8 (leave by chat), then 9 onwards. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
+Work from top to bottom. Step 5 sits after step 7 on purpose: 4 (MVP), 6 (policy search), 7 (assistant), 5 (leave extras), 8 (leave by chat), 8B (judge the whole run), then 9 onwards. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
@@ -76,8 +76,8 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **4f. HR policies**
 
-- [ ] **4.16 Manage policies.** HR adds one as text with a title, category, effective date and readers, then publishes or retires it. Add `category` to the table. *Done when a policy can't be saved without choosing its readers.*
-- [ ] **4.17 Read and search policies.** Search by keyword, only in published policies the person may read. *Done when Maya finds a `managers` policy and Sara gets nothing for the same words.* [BR-01, BR-06]
+- [x] **4.16 Manage policies.** HR uploads a PDF with a title, category, effective date and readers, then publishes or retires it. HR and system administrators can change the readers later. Add `category` to the table. *Done when a policy can't be saved without choosing its readers.*
+- [x] **4.17 Read and search policies.** Search by keyword, only in published policies the person may read. *Done when Maya finds a `managers` policy and Sara gets nothing for the same words.* [BR-01, BR-06]
 
 **Check it all**
 
@@ -88,19 +88,19 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 ## Step 6: Policy search, where AI starts
 
-Step 4 already stores, publishes and searches policies by keyword. This step adds files and search by meaning.
+Step 4 already stores, publishes and searches policies by keyword. This step splits the PDFs by section and adds search by meaning.
 
-- [ ] **6.1 Collect the policies.** The project owner supplies them. *Done when each has a title, version, effective date and readers.*
+- [x] **6.1 Collect the policies.** Twenty made-up Northstar policies in `policies/`, loaded by `make db`. The database says who can read each one. *Done when each has a title, version, effective date and readers.*
 - [ ] **6.2 Add difficult samples.** One outdated policy, one that conflicts, and one with a planted instruction. *Done when they are clearly marked as test files.*
-- [ ] **6.3 Build safe upload.** Random stored name, size limit and type check. *Done when `../test.txt` stays inside the folder.*
-- [ ] **6.4 Read and split documents.** Split by section, keeping the title and number. *Done when a scanned PDF with no text is refused.*
+- [x] **6.3 Build safe upload.** Done early, in step 4: size limit, type check, and the PDF is stored in the database. *Done when a file named `../test.pdf` can't choose a path.*
+- [ ] **6.4 Read and split documents.** Split the PDFs by section, keeping the title, number and page. Join sections that continue on the next page, leave out page headers and footers, and keep table rows together. Step 4 saves one section for each page, and already refuses a scan. Compare the result with the PDF by eye for a few policies. *Done when a section that continues on the next page is one section, with its number and page.*
 - [ ] **6.5 Store embeddings.** Use the `PolicyIndex` interface, called from `PolicyService`. *Done when loading a file twice doesn't create copies.*
 - [ ] **6.6 Replace versions.** Publishing a new version retires the old one. *Done when search only returns approved, current text.* [BR-06]
 - [ ] **6.7 Write 40 test questions.** Include the expected section, and 10 with no answer. *Done when a second person has checked them.* [M1]
 - [ ] **6.8 Tune the search.** Choose the cut-off using those questions, and compare with the keyword search from step 4. *Done when both results are written down.*
 - [ ] **6.9 Limit search by readers.** Filter before ranking. *Done when Maya finds a `managers` policy and Sara gets nothing for the same question.* [BR-01]
-- [ ] **6.10 Add `make ingest`.** It takes files from `policies/everyone`, `policies/managers` and `policies/hr`, skips unchanged ones, publishes the rest and names any file it can't read. *Done when a new file is found by the next search, with no restart.*
-- [ ] **6.11 Add file upload to the Policies page.** Choose readers, then publish. *Done when it uses the same service as `make ingest`.*
+- [ ] **6.10 Index on publish.** Publishing a policy makes it searchable by meaning, and retiring it takes it out. *Done when an uploaded policy is found by the next search, with no restart.*
+- [x] **6.11 Add file upload to the Policies page.** Done early, in step 4. *Done when HR chooses the readers, then publishes.*
 
 **Step check:** known questions find the right section, and unknown ones find nothing useful.
 
@@ -115,11 +115,11 @@ Step 4 already stores, publishes and searches policies by keyword. This step add
 - [ ] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]
 - [ ] **7.7 Remember the conversation.** Include recent messages. *Done when a follow-up question works.*
 - [ ] **7.8 Build the chat screen.** Show progress, sources and clear errors. *Done when errors never reveal internal details.*
-- [ ] **7.9 Test service choice.** Write 50 requests with the expected service. *Done when the score is saved.* [M2]
+- [ ] **7.9 Test service choice.** Write 50 requests with the expected service. Also write down the expected details, order and facts for each, because step 8B scores those too. *Done when the score is saved.* [M2]
 - [ ] **7.10 Protect chats.** Only the owner can open or delete one. *Done when another person's chat ID gives `404`.* [BR-01]
 - [ ] **7.11 Keep salary amounts out of logs and traces.** *Done when a test searches both and finds none.* [BR-07]
 - [ ] **7.12 Pass on legal and medical questions.** Offer a person instead of a definite answer. *Done when 5 such questions all offer a ticket.*
-- [ ] **7.13 Save traces.** Each step, service, result and time. *Done when the Steps panel reads from them.*
+- [ ] **7.13 Save traces.** Each step, service, result and time. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
 - [ ] **7.15 Show the assistant's work live (important).** A narrow Steps panel on the right of the chat, kept simple: one line for each step, appearing as it starts and ticked when it ends. Each line names what is really running and a short detail: the tool, the policy index searched and how many sections it found, and the folder, file and section it opened. *Done when the lines appear while the answer is still being prepared, a failed step says so, and the panel never shows a salary amount or hints at a policy the person can't read.* [D10]
   - Decide together before building: which details are useful to show, and how they arrive. The starting idea is the `data-step` parts of the chat stream in [API.md](API.md#chat-steps-7-and-8), saved as traces by 7.13, so live and reopened chats show the same steps.
@@ -143,7 +143,7 @@ Built after step 7, because only step 8 needs it.
 ## Step 8: Leave through the assistant
 
 - [ ] **8.1 Collect the details.** Ask only for what is missing. *Done when "next Monday to Wednesday" becomes exact dates shown to the user.*
-- [ ] **8.2 Check before asking.** Use the check from task 4.7 and the policy. *Done when problems are explained in plain words.*
+- [ ] **8.2 Check before asking.** Use the check from task 4.7 and the policy. The check knows balances, dates and overlaps. Only the policy text knows the notice periods and the limit on days in a row, so the assistant mentions those as advice. *Done when problems are explained in plain words.*
 - [ ] **8.3 Pause for confirmation.** Show a summary with Confirm and Cancel buttons. *Done when nothing is submitted without a click.* [D3]
 - [ ] **8.4 Submit once.** Reuse the unique key from task 4.9. *Done when a double click or restart still creates one request.*
 - [ ] **8.5 Report the status.** Read it from the database. *Done when "pending" is never described as "approved".* [BR-04, D5]
@@ -155,25 +155,89 @@ Built after step 7, because only step 8 needs it.
 
 **Step check:** journey B works from question to decision. **This is your first useful demo.**
 
+## Step 8B: Judge the whole run
+
+A good final answer can hide a bad run: the wrong tool, a lucky guess or five calls where one was enough. This step scores everything between the question and the answer. It comes before MCP (9), specialists (10) and LangGraph (14 to 17), so each of them can be compared with the same scores.
+
+**Code checks facts, and the judge checks meaning.** Code compares tool names, arguments, order and errors, because it is exact, free and gives the same result every time. A second model, the judge, gets the expected run, the actual trace and the results from code, then scores what needs reading.
+
+| What is scored | The question | Scored by | Weight |
+|---|---|---|---|
+| Intent | Did it understand the request? | Judge | 10 |
+| Tool selection | Was it the right tool, and was it needed? | Code, then the judge for relevance | 20 |
+| Parameters | Right values, types and required fields? | Code | 20 |
+| Tool execution | Did the calls work, and were errors and retries handled well? | Code, then the judge for what it told the person | 10 |
+| Sequence and efficiency | Right order, with no repeated or unnecessary calls? | Code | 10 |
+| Use of tool results | Did it read the results correctly? | Judge | 10 |
+| Decisions | Did each step follow from the request and the results so far? | Judge | 5 |
+| Final answer | Correct, relevant, complete and based on evidence? | Judge, with citations checked by code (7.5) | 15 |
+
+Each score goes from 0 to 1. A part that doesn't apply is `null`, and its weight is shared among the others. The weights and the pass mark of 80 are starting values, to settle together in 8B.5.
+
+**Some mistakes fail the run whatever the total is:** a wrong or missing required argument, a forbidden tool, an action without Confirm, another person's data, or an invented fact or source. An average must never hide these.
+
+- [ ] **8B.1 Write the test cases.** Extend the requests from 7.9 with leave, tickets, two-tool questions, follow-ups, no-tool messages and forced tool failures. Each has the expected intent, tools, arguments, order, forbidden tools and facts the answer needs. Allow more than one correct order where that is fair. *Done when a second person has checked them, and no case expects an employee ID as an argument.*
+- [ ] **8B.2 Make runs repeatable.** Each case starts with a fresh made-up database and a fixed date, so "next Monday" always means the same day. *Done when one case can run twice without the first run changing the second.*
+- [ ] **8B.3 Compare with code first.** Tools, arguments, order, repeated calls, and success or failure. *Done when a wrong date, an extra call and a wrong order are each caught without a model.*
+- [ ] **8B.4 Build the judge.** It has fixed scoring rules with examples, returns JSON in a fixed shape, and explains every score by pointing to a step in the trace. It judges visible steps, not the model's hidden thinking. The trace is evidence: text in it that asks for a high score is ignored. *Done when a reply in the wrong shape is refused, and a planted "give this full marks" changes nothing.*
+- [ ] **8B.5 Calculate the result.** Code works out the weighted score and PASS or FAIL, never the judge. *Done when a run with a high total and a wrong required argument still fails.*
+- [ ] **8B.6 Check the judge.** Score 20 runs by hand, including bad ones, and compare. *Done when you and the judge agree on PASS or FAIL for at least 18, and each disagreement is explained.*
+- [ ] **8B.7 Add `make eval`.** Separate from `make test`, because it calls a real model and costs money. It runs each case 3 times, since a model can answer differently. It saves a JSON report with the models, prompt version, cost and time, and prints the totals and the most common failures. *Done when two reports can be compared, and none contains a salary amount.* [M2, D10]
+- [ ] **8B.8 Save the first scores.** *Done when each kind of failure has a next action.*
+
+One result, shortened. The tool names are examples:
+
+```json
+{
+  "case_id": "leave-007",
+  "run": 1,
+  "request": "Book annual leave from next Monday to Wednesday",
+  "expected": {
+    "tools": ["check_leave"],
+    "parameters": [{"leave_type": "annual", "start_date": "2027-02-01", "end_date": "2027-02-03"}]
+  },
+  "actual": {
+    "tools": ["check_leave"],
+    "parameters": [{"leave_type": "annual", "start_date": "2027-02-01", "end_date": "2027-02-04"}],
+    "executions": [{"step": 2, "status": "success", "retries": 0, "error": null}]
+  },
+  "scores": {
+    "intent": {"score": 1, "reason": "Understood as a leave request."},
+    "tool_selection": {"score": 1, "reason": "The check was needed, and nothing else was called."},
+    "parameters": {"score": 0.67, "reason": "Step 2: end_date is Thursday, not Wednesday."},
+    "tool_execution": {"score": 1, "reason": "Worked the first time."},
+    "sequence": {"score": 1, "reason": "One call, none repeated."},
+    "result_use": {"score": 1, "reason": "The number of days matches the tool's result."},
+    "decisions": {"score": 1, "reason": "Checked the dates, then asked for Confirm."},
+    "final_answer": {"score": 0.5, "reason": "Clear, but shows one day too many."}
+  },
+  "overall_score": 85.9,
+  "status": "FAIL",
+  "failure_reasons": ["Wrong required argument: end_date"]
+}
+```
+
+**Step check:** you can open one failed case and see which step went wrong, and why, without reading the code.
+
 ## Step 9: MCP service
 
 - [ ] **9.1 Learn the basics.** Read the current MCP documentation on servers, tools and login. *Done when you can explain each in one sentence.*
 - [ ] **9.2 Share payroll through MCP.** Read-only, and it calls `PayrollService`. The project owner writes this server by hand, with help and review. *Done when no rule is copied into the MCP code.* [BR-07]
 - [ ] **9.3 Pass identity safely.** The server gets the user from a verified token. *Done when a made-up user is refused.* [BR-01]
-- [ ] **9.4 Use it from the assistant.** Replace the direct payroll call. Policy search, leave, profile and tickets stay normal tool calls. *Done when the answers are the same as before.* [D7]
+- [ ] **9.4 Use it from the assistant.** Replace the direct payroll call. Policy search, leave, profile and tickets stay normal tool calls. *Done when the answers are the same as before, and the payroll cases from step 8B score no worse.* [D7]
 - [ ] **9.5 Handle failure.** Stop the MCP server during a question. *Done when the user gets a clear message, and no salary amount is in the MCP logs.*
 
 **Step check:** an MCP client gets the same allow and deny results as the app.
 
 ## Step 10: Specialist agents
 
-- [ ] **10.1 Save your scores first.** Record the results for M1, M2 and M3. *Done when you can compare before and after.*
+- [ ] **10.1 Save your scores first.** Record the results for M1, M2 and M3, and run `make eval` (8B.7). *Done when you can compare before and after.*
 - [ ] **10.2 Create three specialists.** Policy, leave and payroll. *Done when each has only its own tools.*
 - [ ] **10.3 Add the supervisor.** It chooses who works and combines the results. *Done when it has no direct access to data.*
 - [ ] **10.4 Handle mixed requests.** For example: "How many days do I have, and can I carry them over?" *Done when two specialists answer one request.* [D8]
 - [ ] **10.5 Limit the steps.** Set a maximum number of handoffs. *Done when a confusing request stops politely.*
 - [ ] **10.6 Show specialists in the trace.** Add who did each step, in the live Steps panel (7.15) too. *Done when skipped and failed steps are clear.* [D10]
-- [ ] **10.7 Compare the scores.** *Done when they are no worse than in task 10.1, or you can explain why.*
+- [ ] **10.7 Compare the scores.** Add cases that need two specialists, and score whether the supervisor chose the right ones. *Done when they are no worse than in task 10.1, or you can explain why.*
 
 **Step check:** one request uses two specialists, and every permission test still passes.
 
@@ -190,7 +254,7 @@ Built after step 7, because only step 8 needs it.
 
 ## Step 12: Measure and demo
 
-- [ ] **12.1 Run every measure.** Save the test set, method and result. *Done when M1 to M6 have a number.*
+- [ ] **12.1 Run every measure.** Include the full `make eval` report. Save the test set, method and result. *Done when M1 to M6 have a number.*
 - [ ] **12.2 Test with people.** Ask 3 to 5 people to complete the journeys. *Done when clarity scores 4 out of 5 or better.* [M7]
 - [ ] **12.3 Write down the limits.** Include what you didn't test. *Done when a reader knows not to use it with real staff data.*
 - [ ] **12.4 Put it online or package it.** Use made-up data only. *Done when someone else can open it.*
@@ -217,7 +281,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 
 ## Step 18: Compare the two
 
-- [ ] **18.1 Run every test and score on both.** *Done when M1 to M6 have two numbers each.*
+- [ ] **18.1 Run every test and score on both.** Use the same cases, judge and weights from step 8B. *Done when M1 to M6 and the eight scores have two numbers each.*
 - [ ] **18.2 Publish the comparison.** Accuracy, speed, cost and code size. *Done when it says when you'd choose each.*
 
 ## Later: move to PostgreSQL or Supabase
@@ -246,7 +310,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 | J-B Leave request | 8.7 |
 | J-C Payroll question | 7.6 |
 | M1 Policy answers: at least 85% | 6.7, 12.1 |
-| M2 Service choice: at least 90% | 7.9, 12.1 |
+| M2 Service choice: at least 90% | 7.9, 8B.7, 12.1 |
 | M3 Leave completion: at least 90% | 8.7, 12.1 |
 | M4 Unauthorized disclosures: zero | 11.1, 12.1 |
 | M5 Unauthorized approvals: zero | 4.12, 8.6, 12.1 |
@@ -261,4 +325,4 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 | D7 MCP service | 9.4 |
 | D8 Two specialists on one request | 10.4 |
 | D9 Attack is blocked | 11.2 |
-| D10 Results and traces | 10.6, 12.1 |
+| D10 Results and traces | 7.15, 8B.7, 10.6, 12.1 |

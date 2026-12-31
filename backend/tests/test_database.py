@@ -139,7 +139,11 @@ def test_payroll_that_does_not_add_up_is_refused(session: Session):
 
 
 def test_a_policy_without_readers_is_refused(session: Session):
-    session.add(Policy(title="Annual leave", version="1.0", effective_date=date(2027, 1, 1)))
+    session.add(
+        Policy(
+            title="Annual leave", category="leave", version="1.0", effective_date=date(2027, 1, 1)
+        )
+    )
 
     with pytest.raises(IntegrityError, match="policies.readers"):
         session.commit()

@@ -2,11 +2,11 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts, employee information except `GET /api/team`, support tickets, and leave requests from asking to a decision. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information except `GET /api/team`, support tickets, policies as text, and leave requests from asking to a decision. Each section names the step that builds it.
 
 ## Rules for every route
 
-- Every route starts with `/api` and uses JSON, except file upload and chat streaming.
+- Every route starts with `/api` and uses JSON, except files and chat streaming.
 - Every route needs a signed-in session, except `/api/health` and `/api/auth/sign-in`.
 - The session is an HttpOnly cookie. There is no user ID in any request about "me".
 - Routes that change data also check that the request came from our own site.
@@ -39,6 +39,7 @@ Every error has the same shape:
 | 404 | `not_found` | It doesn't exist, or it isn't yours to see |
 | 409 | `invalid_status_change`, `already_answered` | The record has moved on |
 | 409 | `email_taken`, `account_exists` | Another account already uses it |
+| 409 | `policy_exists` | This policy already has that version |
 | 422 | `invalid_input`, `reason_required` | A field is missing or wrong |
 | 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days` | A leave rule failed |
 | 429 | `too_many_attempts` | Too many requests or sign-in attempts |
@@ -242,12 +243,20 @@ An audit record has `at`, `actor`, `action`, `record_type`, `record_id`, `result
 
 | Route | Sends | Returns |
 |---|---|---|
-| `GET /api/policies` | Nothing | Published policies the person may read. HR also sees drafts and retired ones |
-| `GET /api/policies/{id}` | Nothing | Policy and its sections |
-| `GET /api/policies/search?q=` | Nothing | Matching sections with scores |
-| `POST /api/policies` | File, `title`, `version`, `effective_date`, `readers` | Policy with status `draft` |
+| `GET /api/policies` | Nothing | Published policies the person may read. HR and system administrators see all of them |
+| `GET /api/policies/{id}` | Nothing | Policy with its details, `file_name` and `can_open` |
+| `GET /api/policies/{id}/file` | Nothing | The PDF, for the same people who may read the policy |
+| `GET /api/policies/search?q=` | Nothing | Matching pages: `policy`, `page` and `score` |
+| `POST /api/policies` | A form with `title`, `category`, `version`, `effective_date`, `readers` and the file `pdf` | Policy with status `draft` |
+| `PATCH /api/policies/{id}` | `readers` | Policy. HR and system administrators only |
 | `POST /api/policies/{id}/publish` | Nothing | Policy. Retires the older version |
 | `POST /api/policies/{id}/retire` | Nothing | Policy |
+
+`category` is `leave`, `attendance`, `benefits`, `conduct`, `onboarding` or `other`. `pdf` can have 10 MB at most and must contain text, so a scan is refused.
+
+Search looks only at published policies the person may read, also for HR. `score` is the share of the words found, from 0 to 1, and pages with less than half of them are left out. `retired` is final, and its readers can't change.
+
+`can_open` says whether this person may open the PDF. A system administrator sees the details of every policy, to change its readers, but gets `404` for the PDF unless they are one of them.
 
 `readers` is `everyone`, `managers` or `hr`, and is required. See [RULES.md](RULES.md#who-can-read-a-policy).
 

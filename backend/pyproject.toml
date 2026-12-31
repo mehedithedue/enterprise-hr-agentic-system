@@ -8,6 +8,8 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi>=0.170.4",
     "pydantic-settings>=2.16.4",
+    "pypdf>=7.4.2",
+    "python-multipart>=0.0.37",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.58.0",
 ]

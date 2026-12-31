@@ -30,6 +30,7 @@ class Action(StrEnum):
     TICKET_UPDATE = "ticket.update"
     POLICY_READ = "policy.read"
     POLICY_MANAGE = "policy.manage"
+    POLICY_CHANGE_READERS = "policy.change_readers"
     CHAT_USE = "chat.use"
     CHAT_DELETE = "chat.delete"
     ACCOUNT_MANAGE = "account.manage"
@@ -87,6 +88,7 @@ MATRIX: dict[Action, dict[Role, Scopes]] = {
     Action.TICKET_UPDATE: _row(NO, NO, ALL, NO),
     Action.POLICY_READ: _row(FOR_EVERYONE, FOR_EVERYONE | {Scope.FOR_MANAGERS}, ALL, FOR_EVERYONE),
     Action.POLICY_MANAGE: _row(NO, NO, ALL, NO),
+    Action.POLICY_CHANGE_READERS: _row(NO, NO, ALL, ALL),
     Action.CHAT_USE: EVERYONES_OWN,
     Action.CHAT_DELETE: EVERYONES_OWN,
     Action.ACCOUNT_MANAGE: _row(NO, NO, NO, ALL_EXCEPT_OWN),

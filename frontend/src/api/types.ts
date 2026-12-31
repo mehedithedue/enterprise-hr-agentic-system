@@ -119,6 +119,33 @@ export interface Ticket {
   created_at: string;
 }
 
+export type PolicyCategory =
+  | "leave"
+  | "attendance"
+  | "benefits"
+  | "conduct"
+  | "onboarding"
+  | "other";
+export type Readers = "everyone" | "managers" | "hr";
+
+export interface Policy {
+  id: string;
+  title: string;
+  category: PolicyCategory;
+  version: string;
+  effective_date: string;
+  readers: Readers;
+  status: "draft" | "published" | "retired";
+  file_name: string;
+  can_open: boolean;
+}
+
+export interface PolicyHit {
+  policy: { id: string; title: string; version: string };
+  page: number;
+  score: number;
+}
+
 export interface Payroll {
   period: string;
   gross_cents: number;

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   KeyRound,
@@ -89,6 +90,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <MenuLink to="/payroll">
               <WalletCards {...icon} />
               Payroll
+            </MenuLink>
+          )}
+          {me.permissions.includes("policy.read") && (
+            <MenuLink to="/policies">
+              <BookOpen {...icon} />
+              Policies
             </MenuLink>
           )}
           {me.permissions.includes("ticket.create") && (

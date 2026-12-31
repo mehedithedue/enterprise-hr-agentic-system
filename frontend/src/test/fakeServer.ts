@@ -5,6 +5,7 @@ import type {
   LeaveRequest,
   Me,
   Payroll,
+  Policy,
   Profile,
   Ticket,
   YearBalance,
@@ -25,7 +26,12 @@ export function fakeServer(routes: Routes): { routes: Routes; calls: Call[] } {
 
   vi.stubGlobal("fetch", async (path: string, options: RequestInit = {}) => {
     const route = `${options.method ?? "GET"} ${path}`;
-    const body: unknown = typeof options.body === "string" ? JSON.parse(options.body) : undefined;
+    const body: unknown =
+      typeof options.body === "string"
+        ? JSON.parse(options.body)
+        : options.body instanceof FormData
+          ? Object.fromEntries(options.body)
+          : undefined;
     calls.push({ route, body, headers: new Headers(options.headers) });
 
     const found = routes[route];
@@ -58,6 +64,7 @@ export const sara: Me = {
     "leave_balance.read",
     "payroll.read",
     "ticket.create",
+    "policy.read",
   ],
 };
 
@@ -76,7 +83,14 @@ export const hana: Me = {
   email: "hana@example.com",
   role: "hr_admin",
   must_change_password: false,
-  permissions: ["profile.read", "ticket.create", "ticket.update"],
+  permissions: [
+    "profile.read",
+    "ticket.create",
+    "ticket.update",
+    "policy.read",
+    "policy.manage",
+    "policy.change_readers",
+  ],
 };
 
 export const alex: Me = {
@@ -85,7 +99,7 @@ export const alex: Me = {
   email: "alex@example.com",
   role: "system_admin",
   must_change_password: false,
-  permissions: ["profile.read", "account.manage"],
+  permissions: ["profile.read", "account.manage", "policy.read", "policy.change_readers"],
 };
 
 export const saraProfile: Profile = {
@@ -196,4 +210,16 @@ export const saraTicket: Ticket = {
   status: "open",
   reply: null,
   created_at: "2026-12-30T14:05:00Z",
+};
+
+export const leavePolicy: Policy = {
+  id: "policy",
+  title: "Annual leave",
+  category: "leave",
+  version: "1.0",
+  effective_date: "2027-01-01",
+  readers: "everyone",
+  status: "published",
+  file_name: "annual-leave.pdf",
+  can_open: true,
 };

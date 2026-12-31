@@ -19,7 +19,10 @@ import type {
   List,
   Me,
   Payroll,
+  Policy,
+  PolicyHit,
   Profile,
+  Readers,
   Role,
   Ticket,
   TicketCategory,
@@ -33,6 +36,7 @@ const ACCOUNTS = ["accounts"];
 const LEAVE_BALANCE = ["leave-balance"];
 const LEAVE_REQUESTS = ["leave-requests"];
 const TICKETS = ["tickets"];
+const POLICIES = ["policies"];
 
 export function createQueryClient(): QueryClient {
   // A session can end at any time. Whichever request notices first brings back the sign-in page.
@@ -210,6 +214,61 @@ export function useAnswerTicket(id: string) {
       api<Ticket>(`/tickets/${id}`, { method: "PATCH", body: answer }),
     onSuccess: () => client.invalidateQueries({ queryKey: TICKETS }),
   });
+}
+
+export function usePolicies() {
+  return useQuery({ queryKey: POLICIES, queryFn: () => api<List<Policy>>("/policies") });
+}
+
+export function usePolicy(id: string) {
+  return useQuery({
+    queryKey: [...POLICIES, id],
+    queryFn: () => api<Policy>(`/policies/${id}`),
+  });
+}
+
+export function usePolicySearch(words: string) {
+  return useQuery({
+    queryKey: [...POLICIES, "search", words],
+    queryFn: () => api<List<PolicyHit>>(`/policies/search?q=${encodeURIComponent(words)}`),
+  });
+}
+
+export function useAddPolicy() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (policy: FormData) =>
+      api<Policy>("/policies", { method: "POST", body: policy }),
+    onSuccess: () => client.invalidateQueries({ queryKey: POLICIES }),
+  });
+}
+
+function useChangePolicy<Change>(id: string, send: (change: Change) => Promise<Policy>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: async (policy) => {
+      await client.cancelQueries({ queryKey: POLICIES });
+      client.setQueryData([...POLICIES, id], policy);
+      // The list and earlier searches changed too, and so did a version it replaced.
+      client.invalidateQueries({
+        queryKey: POLICIES,
+        predicate: (query) => query.queryKey[1] !== id,
+      });
+    },
+  });
+}
+
+export function useMovePolicy(id: string) {
+  return useChangePolicy(id, (step: "publish" | "retire") =>
+    api<Policy>(`/policies/${id}/${step}`, { method: "POST" }),
+  );
+}
+
+export function useChangeReaders(id: string) {
+  return useChangePolicy(id, (readers: Readers) =>
+    api<Policy>(`/policies/${id}`, { method: "PATCH", body: { readers } }),
+  );
 }
 
 export function useAccounts() {

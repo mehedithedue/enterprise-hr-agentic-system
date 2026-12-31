@@ -23,14 +23,16 @@ export async function api<Result>(
     method = "GET",
     body,
     headers,
-  }: { method?: "GET" | "POST" | "PATCH"; body?: object; headers?: Record<string, string> } = {},
+  }: { method?: "GET" | "POST" | "PATCH"; body?: object | FormData; headers?: Record<string, string> } = {},
 ): Promise<Result> {
+  // For a file, the browser writes the content type itself.
+  const isForm = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: { ...(body && { "Content-Type": "application/json" }), ...headers },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { ...(body && !isForm && { "Content-Type": "application/json" }), ...headers },
+      body: isForm || !body ? body : JSON.stringify(body),
     });
   } catch {
     throw unreachable();

@@ -2,7 +2,7 @@ import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 const box =
   "w-full rounded-lg bg-card px-3 text-base text-ink shadow-control transition-shadow duration-150 aria-invalid:shadow-invalid";
-const control = `h-11 ${box}`;
+const control = `h-11 file:mr-3 file:h-full file:text-sm file:font-medium ${box}`;
 
 interface Shared {
   label: string;

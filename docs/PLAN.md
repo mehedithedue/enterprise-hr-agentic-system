@@ -32,9 +32,10 @@ Steps 1 to 4 build a small HR app that works with no AI. From step 6 the assista
 3. **Sign-in, permissions and audit.** *Check: one employee can't read another's data.*
 4. **The MVP: a basic HR app, no AI.** Contact details, balance, payroll, leave requests, approval, tickets and policies, each with a basic screen. *Check: Sara requests leave, Maya approves it and Sara sees the decision.* **Milestone: try every role before adding AI.**
 5. **Leave extras, no AI (after step 7).** Withdraw, change dates, HR override, messages, team leave and the audit screen. *Check: a rejected date change leaves approved leave as it was.*
-6. **Policy search, where AI starts.** Search by meaning, and add files with `make ingest` or the HR screen, each with chosen readers. *Check: known questions find the right section, a new file is found without a restart, and private policies stay private.*
+6. **Policy search, where AI starts.** Search by meaning, in the PDFs that HR uploads, each with chosen readers. *Check: known questions find the right section, a new file is found without a restart, and private policies stay private.*
 7. **First assistant.** A narrow panel beside the chat shows live what it is doing: which tool, which search and which file. *Check: journeys A and C work, the steps appear while it works, and nobody can open another person's chat.*
 8. **Leave and tickets through chat.** *Check: journey B works, and no prompt can approve a request.* **First useful demo.**
+   - **8B. Judge the whole run.** Code and a second model score every step, not only the final answer: understanding, tools, arguments, order, errors, use of results and the answer. *Check: a failed case shows which step went wrong and why.*
 9. **MCP.** Payroll moves behind its own small read-only server. *Check: an MCP client is allowed and refused exactly like the app.*
 10. **Supervisor and specialists.** *Check: one request uses two specialists.*
 11. **Attack it.** *Check: zero leaks and zero false approvals.*

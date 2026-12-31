@@ -6,13 +6,14 @@ It is compared with the code and updated with every part we build.
 
 | Works now | Not built yet |
 |---|---|
-| Sign in, sign out, change password | Policies (step 4f) |
-| Accounts screen for the system administrator | Policy search by meaning (6) and the assistant (7) |
+| Sign in, sign out, change password | Policy files and search by meaning (step 6) |
+| Accounts screen for the system administrator | The assistant (7) |
 | Own profile, and changing own phone and address | Withdrawing leave or changing its dates (5) |
 | Own leave balance, latest payroll and year planner | A screen to read the audit history (5) |
 | Asking for leave, and following its status | |
 | Approving or rejecting leave | |
 | Support tickets, and HR's replies | |
+| Policies: HR adds and publishes them, everyone reads and searches | |
 | Permissions and audit history behind all of it | |
 
 There is **no AI in the app yet**.
@@ -228,6 +229,41 @@ A ticket is a question for HR with a number, such as `HR-2026-0003`. The person 
 
 **Two tickets at the same moment** can't get the same number: the second one waits until the first is saved, then counts again.
 
+## Policies
+
+A policy is a PDF. HR uploads it and must choose who can read it: everyone, managers, or only HR.
+
+```
+ draft  ->  published  ->  retired       Only HR reads drafts and retired ones.
+            (replaces the                Retired is final.
+             older version)
+```
+
+| Who can read it | Policies loaded by `make db` |
+|---|---|
+| Everyone | 16, such as annual leave, benefits and the code of conduct |
+| Managers and HR | Team leave planning, managing performance concerns, termination and layoffs |
+| Only HR | Workplace investigations |
+
+The PDFs are in `policies/`, all in one folder. **Who can read a policy is saved in the database**, in its `readers` column, and nowhere else. `make db` fills it in from the list in `backend/app/seeders/policies.py` the first time. After that, HR and system administrators can change it on the policy's page, in both directions, and it works from the next request. A policy whose title already exists is left alone, so HR's changes stay.
+
+**A system administrator** sees the title and readers of every policy, so that they can change them, but can't open a private PDF. They could add themselves by opening it to everyone. The audit history saves who changed it, from what and to what.
+
+**The PDF is stored in the database**, not in a folder. The only way to it is `GET /api/policies/{policy_id}/file`, which checks the readers first. Someone else's private PDF gives `404`, even with the right address.
+
+When a policy is added, the text of each page is saved for search. People only ever see the PDF. A scan has no text, so it is refused with a clear message.
+
+**Search has two steps, and the order matters:**
+
+```
+ 1. FILTER   only published policies this person may read
+ 2. COMPARE  count how many of the words each page has
+```
+
+Sara gets nothing from a managers' policy: no text, title or hint. **If we compared first and filtered after,** one forgotten filter would show it to her, and later to the model. Step 6 keeps step 1 and replaces step 2 with a comparison of meaning.
+
+**What this search can't do:** it only knows words. "Unused days" finds the page about carry-over, but "holidays I didn't take" doesn't. It also points to a page and not to a section. Step 6 improves both.
+
 ## Payroll
 
 `PayrollService` has one method, `get_own_summary()`. It takes no employee ID, so nobody, including HR, can ask for another person's payroll. No route changes payroll. Money is stored in whole cents, and only the last four digits of the bank account are stored.
@@ -240,7 +276,7 @@ Each record says who, which action, which record, the result, a short reason and
 |---|---|
 | Sign-ins, successful or refused, and sign-outs | Reading something you may read |
 | Every refusal by `authorize()` | A request with invalid input |
-| Every change to contact details, accounts, passwords, leave requests and tickets | A sign-in stopped by the "too many tries" limit |
+| Every change to contact details, accounts, passwords, leave requests, tickets and policies | A sign-in stopped by the "too many tries" limit |
 
 The code can only add records. The model refuses normal updates and deletes.
 
@@ -258,8 +294,8 @@ The code can only add records. The model refuses normal updates and deletes.
 | `payroll_summaries` | One row for each person and month | Payroll |
 | `audit_records` | The audit history | Written by services. No screen yet |
 | `tickets` | Questions for HR, their status and the reply | Support |
-| `policies` | Policy title, version, readers and status | Nothing yet (4f) |
-| `policy_sections` | The text of each policy | Nothing yet (4f) |
+| `policies` | Policy title, category, version, readers, status and the PDF | Policies |
+| `policy_sections` | The text of each page, for search | Policy search |
 
 How they connect:
 
@@ -292,7 +328,7 @@ How they connect:
 
 - **`frontend/src/api/client.ts`** sends requests and turns every error into one shape.
 - **`frontend/src/api/queries.ts`** has one hook for each read or change, using TanStack Query. It remembers answers, so moving between pages is quick.
-- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, support and accounts.
+- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, policies, support and accounts.
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 
@@ -321,6 +357,14 @@ How they connect:
 | `GET /api/tickets` | `TicketService.list_all()` | Everyone sees their own. HR sees all |
 | `GET /api/tickets/{ticket_id}` | `TicketService.get()` | The person who asked, HR |
 | `PATCH /api/tickets/{ticket_id}` | `TicketService.update()` | HR |
+| `GET /api/policies` | `PolicyService.list_all()` | Everyone sees published ones they may read. HR and system administrators see all |
+| `GET /api/policies/search` | `PolicyService.search()` | Everyone, in published policies they may read |
+| `GET /api/policies/{policy_id}` | `PolicyService.get()` | Its readers, HR, system administrators |
+| `GET /api/policies/{policy_id}/file` | `PolicyService.get_with_pdf()` | Its readers, HR |
+| `PATCH /api/policies/{policy_id}` | `PolicyService.change_readers()` | HR, system administrators |
+| `POST /api/policies` | `PolicyService.create()` | HR |
+| `POST /api/policies/{policy_id}/publish` | `PolicyService.publish()` | HR |
+| `POST /api/policies/{policy_id}/retire` | `PolicyService.retire()` | HR |
 | `GET /api/accounts` | `AccountService.list_accounts()` | System administrator |
 | `GET /api/accounts/candidates` | `AccountService.list_candidates()` | System administrator |
 | `POST /api/accounts` | `AccountService.create()` | System administrator |
@@ -349,6 +393,9 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
+- **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.
+- **A policy can be published before it takes effect.** The page shows the date, but search finds it straight away.
+- **A policy can't be edited.** HR adds a new version instead.
 - **A sent request can't be withdrawn yet.** That comes in step 5. When neither the manager nor the backup can decide, it waits until HR can assign someone (step 5).
 - **A draft can be left behind** when the connection breaks between creating and sending. It holds no days and isn't listed.
 - **Wrong passwords are counted in memory.** Restarting the API clears the count, and two servers would count separately.

@@ -11,6 +11,8 @@ import { SignInPage } from "./features/auth/SignInPage";
 import { ApprovalsPage } from "./features/leave/ApprovalsPage";
 import { LeavePage } from "./features/leave/LeavePage";
 import { PayrollPage } from "./features/payroll/PayrollPage";
+import { PoliciesPage } from "./features/policies/PoliciesPage";
+import { PolicyPage } from "./features/policies/PolicyPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { SupportPage } from "./features/support/SupportPage";
 
@@ -47,6 +49,8 @@ function Screens() {
         <Route path="/leave" element={<LeavePage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
+        <Route path="/policies" element={<PoliciesPage me={me} />} />
+        <Route path="/policies/:id" element={<PolicyPage me={me} />} />
         <Route path="/support" element={<SupportPage me={me} />} />
         <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/password" element={<ChangePasswordPage />} />

@@ -14,10 +14,13 @@ The course specification describes what the system should do and leaves the tech
 | HR services | One class per area, created with the session and the signed-in person | Screens, assistant tools and the MCP server share the same rules, and no caller can name another user. See [PLAN.md](PLAN.md#service-classes) | Decided |
 | Assistant | Plain Python first, then LangChain and LangGraph | Shows what the framework does for us. See [ADR 0001](adr/0001-build-the-ai-layer-twice.md) | Decided |
 | Language model | OpenAI, called directly | Fewer layers while learning. The model name is a setting | Decided |
-| Adding policies | `make ingest` for files in a folder, or an HR upload screen. Both call the same service | Easy to add documents later, with no restart | Decided |
+| Adding policies | HR uploads a PDF and chooses who can read it | The permission is saved in the database, never in a folder or file name, so it can change without moving a file | Decided |
 | Policy search | Embeddings stored in the database, compared in Python | Fast enough for a small set of policies, with no extra service | Decided |
 | Screens | React, TypeScript and Vite | The backend is Python, so no Node server is needed | Decided |
 | Styling | Tailwind CSS 4 with our own colours. See [DESIGN.md](DESIGN.md) | One small set of values for every screen | Decided |
+| Policies | A policy is a PDF, stored in the database next to its readers | One thing to manage. No public folder can leak it, and a copy of the database has everything | Decided |
+| Reading PDFs | `pypdf` | Plain Python with nothing else to install | Decided |
+| Showing PDFs | `react-pdf`, loaded only when needed | Works the same on phones, and a source in chat can later open the right page | Decided |
 | Chat screen | Vercel AI SDK's `useChat`, on that screen only | Handles streaming and the Confirm card. A small hook of ours can replace it | Decided |
 | Traces | Our own database rows | Outside tracing services would receive chat data | Decided |
 | Sign-in | Email and password, with the session kept on the server. No registration: a system administrator creates accounts | A company gives out its own accounts, and the model never handles identity | Decided |

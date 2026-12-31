@@ -44,6 +44,7 @@ Everyone who signs in is also an employee, so everyone has the same rights over 
 | `ticket.update` | No | No | All | No |
 | `policy.read` (published) | For everyone | For everyone, for managers | All | For everyone |
 | `policy.manage` | No | No | All | No |
+| `policy.change_readers` | No | No | All | All |
 | `chat.use` | Own | Own | Own | Own |
 | `chat.delete` | Own | Own | Own | Own |
 | `account.manage` | No | No | No | All, except own |
@@ -73,6 +74,7 @@ HR chooses the readers when adding a policy. There is no default, so nobody publ
 - **HR can't read other people's chats.** A chat can contain salary details.
 - **A manager sees direct reports only**, not the reports of their reports.
 - **A system administrator can't change their own account** on the accounts screen: not the role, not turning it off, not a reset. Otherwise they could make themselves HR and approve leave, which the specification rules out in section 4. It also means there is always one administrator left. They change their own password like everyone else.
+- **HR and system administrators can both change who reads a policy**, even a published one. So a system administrator sees the title and readers of every policy, but opens a PDF only when they are among its readers. They could make a private policy public and then read it. We accept that, and every change is audited with the old and new readers.
 - **Turning an account off** ends its sessions at once and keeps the person's records. Accounts are never deleted.
 - **Known limit:** a system administrator who resets an HR password could sign in as that person. We reduce the risk: the reset is audited, the person is told, and they must choose a new password. A real system would also need a second approver or single sign-on.
 
