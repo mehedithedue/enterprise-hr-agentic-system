@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts and employee information, except `GET /api/team`. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information except `GET /api/team`, and checking, sending and reading leave requests. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -126,11 +126,12 @@ There is no route for another person's payroll, and no route that changes payrol
       "reserved_days": 2,
       "remaining_days": 17
     }
-  ]
+  ],
+  "holidays": [{ "day": "2027-03-26", "name": "Good Friday" }]
 }
 ```
 
-`remaining_days` = `allowance_days` + `carried_days` - `used_days` - `reserved_days`. Without `year`, it is the current one in Toronto. Carried days are used first. After `carried_expire_on`, `carried_days` shrinks to the ones used in time, so the sum above stays true. `carried_expire_on` is `null` when nothing was carried. Unpaid leave has no balance, so it isn't listed.
+`remaining_days` = `allowance_days` + `carried_days` - `used_days` - `reserved_days`. Without `year`, it is the current one in Toronto. Carried days are used first. After `carried_expire_on`, `carried_days` shrinks to the ones used in time, so the sum above stays true. `carried_expire_on` is `null` when nothing was carried. Unpaid leave has no balance, so it isn't listed. `holidays` are the year's public holidays, for the year planner.
 
 ```json
 {
@@ -169,14 +170,14 @@ There is no route for another person's payroll, and no route that changes payrol
 
 ## Leave requests (step 4, extras in step 5)
 
-Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
+Built now: check, create, submit, read one, and `scope=own`. Part 4d adds the decision route and the `assigned` scope. Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
 
 | Route | Sends | Returns |
 |---|---|---|
 | `POST /api/leave-requests/check` | `leave_type`, `start_date`, `end_date` | Working days and problems. Saves nothing |
 | `POST /api/leave-requests` | Same, plus optional `note` and `replaces_id` | Request with status `draft` |
 | `GET /api/leave-requests?scope=own` | `scope`: `own`, `team`, `assigned` or `all` | List |
-| `GET /api/leave-requests/{id}` | Nothing | Request and its history |
+| `GET /api/leave-requests/{id}` | Nothing | Request |
 | `POST /api/leave-requests/{id}/submit` | `Idempotency-Key` header | Request |
 | `POST /api/leave-requests/{id}/withdraw` | Nothing | Request |
 | `POST /api/leave-requests/{id}/decision` | `decision`, optional `comment` | Request |
@@ -187,7 +188,9 @@ Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approv
 
 `leave_type` is `annual`, `sick` or `unpaid`. `decision` is `approved` or `rejected`.
 
-**Sending the same `Idempotency-Key` twice returns the first result.** A double click or a retry can't create a second submission.
+**Sending the same `Idempotency-Key` twice returns the first result.** A double click or a retry can't create a second submission, even from a second draft. Sending an already sent request with another key gives `409 invalid_status_change`.
+
+Creating and submitting both check the leave rules. When one fails, the error's `code` is the first problem and its `message` lists all of them. The list shows only requests that were sent, latest leave first, so no drafts.
 
 ```json
 {
@@ -198,7 +201,6 @@ Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approv
   "end_date": "2027-01-06",
   "working_days": 3,
   "note": null,
-  "replaces_id": null,
   "requester": { "id": "0b6f...", "name": "Sara Khan" },
   "approver": { "id": "77aa...", "name": "Maya Chen" },
   "decision": null,

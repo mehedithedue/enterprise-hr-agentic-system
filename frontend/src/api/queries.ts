@@ -6,12 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { ApiError, api } from "./client";
 import type {
   Account,
   AccountWithPassword,
   Candidate,
+  LeaveCheck,
+  LeaveDates,
+  LeaveRequest,
   List,
   Me,
   Payroll,
@@ -23,6 +27,8 @@ import type {
 const ME = ["me"];
 const PROFILE = ["profile"];
 const ACCOUNTS = ["accounts"];
+const LEAVE_BALANCE = ["leave-balance"];
+const LEAVE_REQUESTS = ["leave-requests"];
 
 export function createQueryClient(): QueryClient {
   // A session can end at any time. Whichever request notices first brings back the sign-in page.
@@ -107,8 +113,54 @@ export function useUpdateContact() {
 /** Without a year, the server chooses the one we are in. */
 export function useLeaveBalance(year?: number) {
   return useQuery({
-    queryKey: ["leave-balance", year ?? "this year"],
+    queryKey: [...LEAVE_BALANCE, year ?? "this year"],
     queryFn: () => api<YearBalance>(`/me/leave-balance${year ? `?year=${year}` : ""}`),
+  });
+}
+
+export function useMyLeaveRequests() {
+  return useQuery({
+    queryKey: LEAVE_REQUESTS,
+    queryFn: () => api<List<LeaveRequest>>("/leave-requests"),
+  });
+}
+
+/** Asks the server whether these dates are possible. It saves nothing. */
+export function useLeaveCheck(dates: LeaveDates | null) {
+  return useQuery({
+    queryKey: [...LEAVE_REQUESTS, "check", dates],
+    queryFn: () =>
+      api<LeaveCheck>("/leave-requests/check", { method: "POST", body: dates ?? undefined }),
+    enabled: dates !== null,
+  });
+}
+
+/** Prepares the request, then sends it. */
+export function useRequestLeave() {
+  const client = useQueryClient();
+  // Trying the same details again must reach the same request, even if the first answer got lost.
+  const attempt = useRef({ details: "", key: "", id: "" });
+
+  return useMutation({
+    mutationFn: async (details: LeaveDates & { note: string | null }) => {
+      const same = JSON.stringify(details);
+      if (attempt.current.details !== same) {
+        attempt.current = { details: same, key: crypto.randomUUID(), id: "" };
+      }
+      const current = attempt.current;
+      if (!current.id) {
+        const draft = await api<LeaveRequest>("/leave-requests", { method: "POST", body: details });
+        current.id = draft.id;
+      }
+      return api<LeaveRequest>(`/leave-requests/${current.id}/submit`, {
+        method: "POST",
+        headers: { "Idempotency-Key": current.key },
+      });
+    },
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: LEAVE_BALANCE });
+      client.invalidateQueries({ queryKey: LEAVE_REQUESTS });
+    },
   });
 }
 

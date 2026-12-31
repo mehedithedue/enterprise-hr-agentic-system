@@ -4,9 +4,10 @@ import { useChangeAccount, useResetPassword } from "../../api/queries";
 import type { Account } from "../../api/types";
 import { Button } from "../../components/Button";
 import { FormError } from "../../components/Messages";
+import { Panel } from "../../components/Panel";
 import { roleName } from "../../components/roles";
-import { Panel, TemporaryPassword } from "./Panel";
 import { RoleChoice } from "./RoleChoice";
+import { TemporaryPassword } from "./TemporaryPassword";
 
 /** A button that says what will happen and asks once more. */
 function AskFirst({

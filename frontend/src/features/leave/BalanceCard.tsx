@@ -1,15 +1,8 @@
 import { useId } from "react";
 
-import type { LeaveBalance, LeaveType } from "../../api/types";
+import type { LeaveBalance } from "../../api/types";
 import { dayAndMonth } from "../../components/format";
-
-const NAMES: Record<LeaveType, string> = {
-  annual: "Annual leave",
-  sick: "Sick leave",
-  unpaid: "Unpaid leave",
-};
-
-const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+import { days, LEAVE_NAMES } from "./words";
 
 /** One square per day, drawn like the wall planner: used, then waiting, then left. */
 function DayStrip({ balance }: { balance: LeaveBalance }) {
@@ -43,7 +36,7 @@ export function BalanceCard({ balance }: { balance: LeaveBalance }) {
   return (
     <section aria-labelledby={id} className="rounded-xl bg-card p-6 shadow-card">
       <h2 id={id} className="text-sm text-ink-secondary">
-        {NAMES[balance.leave_type]}
+        {LEAVE_NAMES[balance.leave_type]}
       </h2>
       <p className="mt-1 text-3xl font-medium tabular-nums">{days(balance.remaining_days)} left</p>
       <DayStrip balance={balance} />

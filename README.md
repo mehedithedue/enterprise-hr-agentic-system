@@ -2,7 +2,7 @@
 
 An HR assistant that answers policy questions with sources, looks up your own records, and prepares leave requests. **People keep every decision:** the assistant has no way to approve anything.
 
-> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, and manage accounts as the system administrator. Permissions and the audit history work underneath. There are no leave requests and no assistant yet.
+> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, ask for leave, and manage accounts as the system administrator. Permissions and the audit history work underneath. Nobody can approve leave in the app yet, and there is no assistant yet.
 
 This is a learning project with made-up data only. Don't use it with real employee information.
 
@@ -28,7 +28,7 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 
 | Email | Role | Sees |
 |---|---|---|
-| `sara@example.com` | Employee | Own profile, leave balance and payroll |
+| `sara@example.com` | Employee | Own profile, leave and payroll |
 | `omar@example.com` | Employee | The same for their own records |
 | `maya@example.com` | Manager | The same for their own records |
 | `hana@example.com` | HR administrator | The same for their own records |

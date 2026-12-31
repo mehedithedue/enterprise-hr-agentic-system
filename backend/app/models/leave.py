@@ -86,3 +86,4 @@ class LeaveRequest(HasId, Base):
 
     requester: Mapped[Employee] = relationship(foreign_keys=[requester_id])
     approver: Mapped[Employee | None] = relationship(foreign_keys=[approver_id])
+    decided_by: Mapped[Employee | None] = relationship(foreign_keys=[decided_by_id])

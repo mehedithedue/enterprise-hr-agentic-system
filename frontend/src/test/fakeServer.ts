@@ -1,10 +1,11 @@
 import { vi } from "vitest";
 
-import type { Account, Me, Payroll, Profile, YearBalance } from "../api/types";
+import type { Account, LeaveRequest, Me, Payroll, Profile, YearBalance } from "../api/types";
 
 export interface Call {
   route: string;
   body: unknown;
+  headers: Headers;
 }
 
 type Answer = { status?: number; body?: unknown } | "unreachable";
@@ -17,7 +18,7 @@ export function fakeServer(routes: Routes): { routes: Routes; calls: Call[] } {
   vi.stubGlobal("fetch", async (path: string, options: RequestInit = {}) => {
     const route = `${options.method ?? "GET"} ${path}`;
     const body: unknown = typeof options.body === "string" ? JSON.parse(options.body) : undefined;
-    calls.push({ route, body });
+    calls.push({ route, body, headers: new Headers(options.headers) });
 
     const found = routes[route];
     if (!found) throw new Error(`The test has no answer for ${route}`);
@@ -110,6 +111,38 @@ export const saraBalance: YearBalance = {
       remaining_days: 10,
     },
   ],
+  holidays: [{ day: "2027-03-26", name: "Good Friday" }],
+};
+
+/** Waiting for Maya, over a weekend and a holiday. */
+export const waitingLeave: LeaveRequest = {
+  id: "waiting",
+  status: "pending_approval",
+  leave_type: "annual",
+  start_date: "2027-03-25",
+  end_date: "2027-03-29",
+  working_days: 2,
+  note: null,
+  requester: { id: "sara", name: "Sara Khan" },
+  approver: { id: "maya", name: "Maya Chen" },
+  decision: null,
+  submitted_at: "2027-01-04T15:00:00Z",
+};
+
+export const approvedLeave: LeaveRequest = {
+  ...waitingLeave,
+  id: "approved",
+  status: "approved",
+  start_date: "2027-02-01",
+  end_date: "2027-02-04",
+  working_days: 4,
+  decision: {
+    decided_by: { id: "maya", name: "Maya Chen" },
+    // Already 13 January in UTC, still the 12th in Toronto
+    decided_at: "2027-01-13T02:00:00Z",
+    comment: "Enjoy the snow.",
+    is_override: false,
+  },
 };
 
 export const saraPayroll: Payroll = {

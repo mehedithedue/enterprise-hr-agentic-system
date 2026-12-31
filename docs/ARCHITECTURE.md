@@ -6,11 +6,12 @@ It is compared with the code and updated with every part we build.
 
 | Works now | Not built yet |
 |---|---|
-| Sign in, sign out, change password | Asking for leave (step 4c) |
-| Accounts screen for the system administrator | Approving leave (4d) |
-| Own profile, and changing own phone and address | Tickets (4e) and policies (4f) |
-| Own leave balance and own latest payroll | Policy search by meaning (6) and the assistant (7) |
-| Permissions and audit history behind all of it | A screen to read the audit history (5) |
+| Sign in, sign out, change password | Approving or rejecting leave (step 4d) |
+| Accounts screen for the system administrator | Tickets (4e) and policies (4f) |
+| Own profile, and changing own phone and address | Policy search by meaning (6) and the assistant (7) |
+| Own leave balance, latest payroll and year planner | Withdrawing leave or changing its dates (5) |
+| Asking for leave, and following its status | A screen to read the audit history (5) |
+| Permissions and audit history behind all of it | |
 
 There is **no AI in the app yet**.
 
@@ -159,6 +160,40 @@ So when requests can be decided (step 4d), rejecting one will free its days with
 
 "Today" is always the date in Toronto, from `backend/app/clock.py`. Weekends and holidays are skipped by `backend/app/services/leave_days.py`.
 
+## Asking for leave
+
+```
+ The form                            The service
+ --------                            -----------
+ dates chosen   -> check             every problem at once, nothing saved
+ Send request   -> 1. create         check the rules, save a draft
+                   2. submit + key   check again, name the approver, save
+ "Sent to Maya Chen"                 status: pending_approval
+```
+
+A draft holds no days and is only a preparation. Later the assistant can prepare one too, and the person still has to send it.
+
+**The rules, all in `LeaveService.check()`:**
+
+| Rule | Example |
+|---|---|
+| Weekends and holidays don't count | 25 to 30 March 2027 is 3 days: Good Friday and a weekend fall inside |
+| Not in the past. Sick leave can start up to 7 days ago | |
+| Not over the end of a year | Make one request for each year |
+| Not over leave you already asked for | Rejected leave doesn't block its dates |
+| Enough days left | Days still waiting for a decision count as gone |
+| Carried days only pay for leave up to 31 March | Sara has 20 + 3 days, but can take only 20 in June |
+
+**Why check again when sending?** Days may have passed, or other leave may have been booked, since the draft was made.
+
+**What if the same request arrives twice?** The browser makes a random key for each request it sends and repeats that key when it tries again. The service finds the request already saved with that key and returns it, so a double click or a lost answer never books the days twice.
+
+**What if two different requests arrive at the same moment?** Both could see "3 days left" and both spend them. So `submit()` starts by writing to the person's own row. The database allows one writer at a time, so the second request waits, then sees what the first one booked.
+
+**Who decides?** The manager, or the manager's backup when the manager is on leave today or has no working account that may decide. If neither can, the request stays `submitted` and the screen says that HR will choose. See [RULES.md](RULES.md#who-becomes-the-approver).
+
+**The stamp** on My leave is drawn only from a saved decision: who decided, and when. A request that was only sent never shows the word "Approved".
+
 ## Payroll
 
 `PayrollService` has one method, `get_own_summary()`. It takes no employee ID, so nobody, including HR, can ask for another person's payroll. No route changes payroll. Money is stored in whole cents, and only the last four digits of the bank account are stored.
@@ -171,7 +206,7 @@ Each record says who, which action, which record, the result, a short reason and
 |---|---|
 | Sign-ins, successful or refused, and sign-outs | Reading something you may read |
 | Every refusal by `authorize()` | A request with invalid input |
-| Every change to contact details, accounts and passwords | A sign-in stopped by the "too many tries" limit |
+| Every change to contact details, accounts, passwords and leave requests | A sign-in stopped by the "too many tries" limit |
 
 The code can only add records. The model refuses normal updates and deletes.
 
@@ -184,8 +219,8 @@ The code can only add records. The model refuses normal updates and deletes.
 | `accounts` | Email, password hash, role, on or off | Sign-in, Accounts |
 | `sign_in_sessions` | One row for each signed-in browser | Every request |
 | `leave_allowances` | Days each person starts a year with, by leave type | Leave balance |
-| `leave_requests` | Dates, working days, status, approver and decision | Leave balance. Nobody can create one in the app yet |
-| `holidays` | Public holidays | Counting working days |
+| `leave_requests` | Dates, working days, status, approver and decision | Leave balance, My leave |
+| `holidays` | Public holidays | Counting working days, the year planner |
 | `payroll_summaries` | One row for each person and month | Payroll |
 | `audit_records` | The audit history | Written by services. No screen yet |
 | `tickets` | Questions for HR | Nothing yet (4e) |
@@ -227,8 +262,6 @@ How they connect:
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 
-`frontend/src/components/YearPlanner.tsx` exists but no page shows it yet. It joins My leave in step 4c.
-
 ## Every route
 
 | Route | Runs | Who gets an answer |
@@ -243,6 +276,11 @@ How they connect:
 | `GET /api/employees/{employee_id}/profile` | `ProfileService.get_profile()` | The person, their manager (without phone and address), HR |
 | `GET /api/me/leave-balance` | `LeaveService.get_own_balance()` | Everyone, for themselves |
 | `GET /api/employees/{employee_id}/leave-balance` | `LeaveService.get_balance()` | The person, their manager, HR |
+| `POST /api/leave-requests/check` | `LeaveService.check()` | Everyone, for themselves |
+| `POST /api/leave-requests` | `LeaveService.create()` | Everyone, for themselves |
+| `POST /api/leave-requests/{request_id}/submit` | `LeaveService.submit()` | The person who made the draft |
+| `GET /api/leave-requests` | `LeaveService.list_own()` | Everyone, for themselves |
+| `GET /api/leave-requests/{request_id}` | `LeaveService.get()` | The person, their manager, the approver, HR |
 | `GET /api/me/payroll` | `PayrollService.get_own_summary()` | Everyone, for themselves |
 | `GET /api/accounts` | `AccountService.list_accounts()` | System administrator |
 | `GET /api/accounts/candidates` | `AccountService.list_candidates()` | System administrator |
@@ -250,7 +288,7 @@ How they connect:
 | `PATCH /api/accounts/{account_id}` | `AccountService.change()` | System administrator, never their own |
 | `POST /api/accounts/{account_id}/reset-password` | `AccountService.reset_password()` | System administrator, never their own |
 
-The two `/api/employees/...` routes work, but no screen uses them yet. [API.md](API.md) has the fields and errors. While the app runs, `http://localhost:8000/docs` lets you browse the same routes.
+The two `/api/employees/...` routes and reading one leave request by its ID work, but no screen uses them yet. [API.md](API.md) has the fields and errors. While the app runs, `http://localhost:8000/docs` lets you browse the same routes.
 
 ## Starting and testing
 
@@ -272,6 +310,8 @@ The two `/api/employees/...` routes work, but no screen uses them yet. [API.md](
 
 ## Known limits
 
+- **A sent request can't be decided or withdrawn yet.** That comes in steps 4d and 5. When neither the manager nor the backup can decide, it waits until HR can assign someone (step 5).
+- **A draft can be left behind** when the connection breaks between creating and sending. It holds no days and isn't listed.
 - **Wrong passwords are counted in memory.** Restarting the API clears the count, and two servers would count separately.
 - **The audit history is protected by our code, not by the database.** Someone who can open the database file could still edit it.
 - **Payroll shows only the latest month.** The API can return an earlier one, but the screen has no month picker.

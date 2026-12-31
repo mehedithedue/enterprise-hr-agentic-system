@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from shutil import copyfile
 
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.database import make_engine, migrate
 from app.main import create_app
 from app.models import Employee
@@ -103,3 +105,9 @@ def actor(session: Session, logins: dict[str, str]) -> Callable[[str], Actor]:
         return start_session(session, AttemptLimiter(), email, logins[email], address="")[0]
 
     return as_person
+
+
+@pytest.fixture
+def on(monkeypatch: pytest.MonkeyPatch) -> Callable[[date], None]:
+    """Chooses what day it is."""
+    return lambda day: monkeypatch.setattr(clock, "today", lambda: day)

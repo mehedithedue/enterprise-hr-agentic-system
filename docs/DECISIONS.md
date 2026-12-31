@@ -48,10 +48,10 @@ The specification doesn't define these. They are made-up rules for a demo compan
 | Which timezone decides "today"? | America/Toronto, for everyone |
 | How is leave counted? | Whole working days. Weekends and listed holidays don't count. |
 | Can a balance go below zero? | No. Pending requests reserve their days. |
-| How much carries forward? | Up to 5 annual leave days, used by 31 March. Carried days are used first |
+| How much carries forward? | Up to 5 annual leave days, used by 31 March. Carried days are used first, and only for leave days up to that date |
 | Can two requests overlap? | No |
 | Who approves? | The employee's manager. Nobody can approve their own request. |
-| What if the manager is away? | A named backup approver decides. Without one, HR assigns another approver. |
+| What if the manager is away, or can't sign in? | A named backup approver decides. Without one, HR assigns another approver. See [RULES.md](RULES.md#who-becomes-the-approver) |
 | What if someone has no manager? | HR assigns an approver |
 | Can a request be withdrawn? | Yes while pending. Approved leave can be withdrawn before it starts, and the manager is told. |
 | Can the dates be changed? | Yes, before the leave starts. The approver decides on the new dates, and approved leave stays in place until then. See [RULES.md](RULES.md#changing-the-dates) |

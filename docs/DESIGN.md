@@ -37,7 +37,7 @@
 
 ## Layout
 
-- Menu on the left (256), chat in the middle, Steps and Sources on the right (320). On small screens the menu opens from the top bar, and a side panel moves above the list it belongs to.
+- Menu on the left (256), chat in the middle, Steps and Sources in a narrow panel on the right (280). Steps is a plain vertical list: a tick, the step's name, and one quiet line of detail. On small screens the menu opens from the top bar, and a side panel moves above the list it belongs to.
 - One main action per view.
 - The sign-in page is only the logo and the form. While developing, the demo logins are listed below it.
 - An action that takes something away asks once more, in place, and starts on Cancel.

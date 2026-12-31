@@ -19,13 +19,17 @@ const unreachable = () =>
 
 export async function api<Result>(
   path: string,
-  { method = "GET", body }: { method?: "GET" | "POST" | "PATCH"; body?: object } = {},
+  {
+    method = "GET",
+    body,
+    headers,
+  }: { method?: "GET" | "POST" | "PATCH"; body?: object; headers?: Record<string, string> } = {},
 ): Promise<Result> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(body && { "Content-Type": "application/json" }), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

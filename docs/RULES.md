@@ -111,8 +111,8 @@ stateDiagram-v2
 
 | From | To | Who | Condition |
 |---|---|---|---|
-| (new) | `draft` | Employee | Own request |
-| `draft` | `submitted` | Employee | Clicks Confirm; all leave rules pass |
+| (new) | `draft` | Employee | Own request; all leave rules pass |
+| `draft` | `submitted` | Employee | Clicks Confirm; all leave rules pass again |
 | `draft` | `withdrawn` | Employee | None |
 | `submitted` | `pending_approval` | System or HR | An approver who isn't the requester is named |
 | `submitted` | `withdrawn` | Employee | None |
@@ -129,6 +129,15 @@ stateDiagram-v2
 - `withdrawn` is final. The employee makes a new request instead.
 - Usually `submitted` lasts a moment. It lasts longer only when nobody can approve yet and HR must assign someone.
 - `submitted` and `pending_approval` reserve days. `approved` uses them. The other statuses hold none.
+
+### Who becomes the approver
+
+When a request is sent, the app asks these people in order and names the first one who can decide:
+
+1. The employee's manager
+2. That manager's backup approver
+
+Someone can decide when they aren't the requester, aren't on approved leave today, and have an account that is on and whose role may decide. If neither can, the request stays `submitted` until HR assigns someone.
 
 ### Changing the dates
 

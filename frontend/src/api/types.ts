@@ -61,9 +61,48 @@ export interface LeaveBalance {
   remaining_days: number;
 }
 
+export interface Holiday {
+  day: string;
+  name: string;
+}
+
 export interface YearBalance {
   year: number;
   balances: LeaveBalance[];
+  holidays: Holiday[];
+}
+
+export interface LeaveDates {
+  leave_type: LeaveType;
+  start_date: string;
+  end_date: string;
+}
+
+export interface LeaveCheck {
+  working_days: number;
+  allowed: boolean;
+  problems: { code: string; message: string }[];
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+export interface LeaveRequest extends LeaveDates {
+  id: string;
+  status: "draft" | "submitted" | "pending_approval" | "approved" | "rejected" | "withdrawn";
+  working_days: number;
+  note: string | null;
+  requester: Person;
+  approver: Person | null;
+  decision: {
+    decided_by: Person;
+    decided_at: string;
+    comment: string | null;
+    is_override: boolean;
+  } | null;
+  submitted_at: string | null;
 }
 
 export interface Payroll {

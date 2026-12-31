@@ -57,12 +57,12 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **4c. Leave**
 
-- [ ] **4.6 Count leave days.** Skip weekends and holidays. *Done when tests cover month ends and holidays.*
-- [ ] **4.7 Check eligibility.** Balance, overlaps and past dates, in a method of its own that saves nothing. *Done when each failure has its own clear reason.*
-- [ ] **4.8 Create and submit requests.** Follow the status diagram. *Done when a valid request is saved as `pending_approval` and every other status change is refused.* [BR-04]
-- [ ] **4.9 Stop duplicates.** Give each submission a unique key. *Done when sending it twice creates one request.*
-- [ ] **4.10 Choose the approver.** Manager, then backup. With neither, the request stays `submitted` until step 5 lets HR assign someone. *Done when nobody can be their own approver.* [BR-03]
-- [ ] **4.11 Build the My leave page.** Balances, request form, requests and the year planner (`YearPlanner.tsx`), with the person's own leave instead of its examples. *Done when only leave that a person approved gets the stamp.* [BR-05]
+- [x] **4.6 Count leave days.** Skip weekends and holidays. *Done when tests cover month ends and holidays.*
+- [x] **4.7 Check eligibility.** Balance, overlaps and past dates, in a method of its own that saves nothing. *Done when each failure has its own clear reason.*
+- [x] **4.8 Create and submit requests.** Follow the status diagram. *Done when a valid request is saved as `pending_approval` and every other status change is refused.* [BR-04]
+- [x] **4.9 Stop duplicates.** Give each submission a unique key. *Done when sending it twice creates one request.*
+- [x] **4.10 Choose the approver.** Manager, then backup. With neither, the request stays `submitted` until step 5 lets HR assign someone. *Done when nobody can be their own approver.* [BR-03]
+- [x] **4.11 Build the My leave page.** Balances, request form, requests and the year planner (`YearPlanner.tsx`), with the person's own leave instead of its examples. *Done when only leave that a person approved gets the stamp.* [BR-05]
 
 **4d. Approval**
 
@@ -121,6 +121,8 @@ Step 4 already stores, publishes and searches policies by keyword. This step add
 - [ ] **7.12 Pass on legal and medical questions.** Offer a person instead of a definite answer. *Done when 5 such questions all offer a ticket.*
 - [ ] **7.13 Save traces.** Each step, service, result and time. *Done when the Steps panel reads from them.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
+- [ ] **7.15 Show the assistant's work live (important).** A narrow Steps panel on the right of the chat, kept simple: one line for each step, appearing as it starts and ticked when it ends. Each line names what is really running and a short detail: the tool, the policy index searched and how many sections it found, and the folder, file and section it opened. *Done when the lines appear while the answer is still being prepared, a failed step says so, and the panel never shows a salary amount or hints at a policy the person can't read.* [D10]
+  - Decide together before building: which details are useful to show, and how they arrive. The starting idea is the `data-step` parts of the chat stream in [API.md](API.md#chat-steps-7-and-8), saved as traces by 7.13, so live and reopened chats show the same steps.
 
 **Step check:** journeys A and C work in the browser.
 
@@ -170,7 +172,7 @@ Built after step 7, because only step 8 needs it.
 - [ ] **10.3 Add the supervisor.** It chooses who works and combines the results. *Done when it has no direct access to data.*
 - [ ] **10.4 Handle mixed requests.** For example: "How many days do I have, and can I carry them over?" *Done when two specialists answer one request.* [D8]
 - [ ] **10.5 Limit the steps.** Set a maximum number of handoffs. *Done when a confusing request stops politely.*
-- [ ] **10.6 Show specialists in the trace.** Add who did each step. *Done when skipped and failed steps are clear.* [D10]
+- [ ] **10.6 Show specialists in the trace.** Add who did each step, in the live Steps panel (7.15) too. *Done when skipped and failed steps are clear.* [D10]
 - [ ] **10.7 Compare the scores.** *Done when they are no worse than in task 10.1, or you can explain why.*
 
 **Step check:** one request uses two specialists, and every permission test still passes.

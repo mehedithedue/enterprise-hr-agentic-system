@@ -6,8 +6,9 @@ import type { Role } from "../../api/types";
 import { Button } from "../../components/Button";
 import { SelectField, TextField } from "../../components/Field";
 import { FormError, LoadError, Loading } from "../../components/Messages";
-import { Panel, TemporaryPassword } from "./Panel";
+import { Panel } from "../../components/Panel";
 import { RoleChoice } from "./RoleChoice";
+import { TemporaryPassword } from "./TemporaryPassword";
 
 function NewAccountForm() {
   const candidates = useCandidates();

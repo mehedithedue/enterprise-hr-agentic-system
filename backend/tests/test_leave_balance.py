@@ -17,12 +17,6 @@ FindId = Callable[[str], str]
 MINE = "/api/me/leave-balance"
 
 
-@pytest.fixture
-def on(monkeypatch: pytest.MonkeyPatch) -> Callable[[date], None]:
-    """Chooses what day it is."""
-    return lambda day: monkeypatch.setattr(clock, "today", lambda: day)
-
-
 def annual(client: TestClient, year: int) -> dict[str, object]:
     balances = client.get(f"{MINE}?year={year}").json()["balances"]
     return next(b for b in balances if b["leave_type"] == "annual")
@@ -33,6 +27,7 @@ def test_approved_days_are_used(sign_in: SignIn, on):
 
     balance = sign_in("sara").get(MINE).json()
 
+    assert balance.pop("holidays")[-1] == {"day": "2026-12-28", "name": "Boxing Day (observed)"}
     # 20 a year, less 10 in July, 5 in August and 2 in November.
     assert balance == {
         "year": 2026,
@@ -119,7 +114,9 @@ def test_carried_days_taken_in_time_still_count_afterwards(
 
 
 def test_a_year_without_an_allowance_has_no_balances(sign_in: SignIn):
-    assert sign_in("sara").get(f"{MINE}?year=2040").json() == {"year": 2040, "balances": []}
+    answer = sign_in("sara").get(f"{MINE}?year=2040").json()
+
+    assert answer == {"year": 2040, "balances": [], "holidays": []}
 
 
 def test_the_year_starts_in_toronto(sign_in: SignIn, monkeypatch: pytest.MonkeyPatch):
