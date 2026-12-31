@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Only `GET /api/health` exists today. Each section names the step that builds it.
+Built so far: health, sign-in, accounts and profiles. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -34,11 +34,15 @@ Every error has the same shape:
 |---|---|---|
 | 401 | `not_signed_in`, `wrong_credentials` | No session, or a failed sign-in |
 | 403 | `forbidden` | The role may never do this |
+| 403 | `password_change_required` | A temporary password must be changed first |
+| 403 | `wrong_origin` | The request came from another website |
 | 404 | `not_found` | It doesn't exist, or it isn't yours to see |
 | 409 | `invalid_status_change`, `already_answered` | The record has moved on |
+| 409 | `email_taken`, `account_exists` | Another account already uses it |
 | 422 | `invalid_input`, `reason_required` | A field is missing or wrong |
 | 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days` | A leave rule failed |
 | 429 | `too_many_attempts` | Too many requests or sign-in attempts |
+| 500 | `internal_error` | A bug. Details are only in the server log |
 | 503 | `assistant_unavailable` | The model or a service is down |
 
 ## Sign-in (step 3)
@@ -56,22 +60,44 @@ Every error has the same shape:
   "name": "Sara Khan",
   "email": "sara@example.com",
   "role": "employee",
-  "must_change_password": false
+  "must_change_password": false,
+  "permissions": ["profile.read", "leave_request.create"]
 }
 ```
 
-`role` is `employee`, `manager`, `hr_admin` or `system_admin`. There is no registration route. A wrong email and a wrong password give the same answer, so nobody can test which emails exist.
+`permissions` lists every action the role may do, so the screens know which menu items to show. The server still checks each request.
+
+`role` is `employee`, `manager`, `hr_admin` or `system_admin`. There is no registration route. A wrong email and a wrong password give the same answer, so nobody can test which emails exist. After 5 wrong passwords, that email has to wait 15 minutes.
+
+A session lasts 12 hours. Changing a password needs at least 12 characters and signs out every other session.
 
 ## Accounts (step 3)
 
 | Route | Sends | Returns |
 |---|---|---|
 | `GET /api/accounts` | Nothing | List of accounts |
+| `GET /api/accounts/candidates` | Nothing | Employees without an account |
 | `POST /api/accounts` | `employee_id`, `email`, `role` | Account and a one-time `temporary_password` |
 | `PATCH /api/accounts/{id}` | `role` or `active` | Account |
 | `POST /api/accounts/{id}/reset-password` | Nothing | A one-time `temporary_password` |
 
-## Employee information (step 4)
+```json
+{
+  "id": "c31d...",
+  "employee_id": "0b6f...",
+  "name": "Sara Khan",
+  "job_title": "Software Engineer",
+  "email": "sara@example.com",
+  "role": "employee",
+  "active": true,
+  "must_change_password": false,
+  "can_change": true
+}
+```
+
+`can_change` is false for your own account. A temporary password is shown once and must be changed at the next sign-in.
+
+## Employee information (step 4, profiles in step 3)
 
 | Route | Returns |
 |---|---|
@@ -80,7 +106,7 @@ Every error has the same shape:
 | `GET /api/me/leave-balance?year=2027` | Balance for each leave type |
 | `GET /api/me/payroll?period=2026-12` | One summary. Without `period`, the latest |
 | `GET /api/team` | Direct reports |
-| `GET /api/employees/{id}/profile` | Same as `/me/profile`, without `phone` and `address` for managers |
+| `GET /api/employees/{id}/profile` | Same as `/me/profile`. `phone` and `address` are `null` when the reader may not see them |
 | `GET /api/employees/{id}/leave-balance?year=2027` | Same as `/me/leave-balance` |
 
 There is no route for another person's payroll, and no route that changes payroll.

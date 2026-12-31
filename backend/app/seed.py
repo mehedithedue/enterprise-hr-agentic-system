@@ -10,6 +10,7 @@ from uuid import UUID, uuid5
 from sqlalchemy.orm import Session
 
 from app.database import Base, make_engine, migrate
+from app.demo_logins import set_up_demo_logins
 from app.models import (
     Department,
     Employee,
@@ -227,3 +228,5 @@ if __name__ == "__main__":
     engine = make_engine(settings.database_url, settings.database_busy_timeout_ms)
     with Session(engine) as session:
         print(f"Database ready. Added {seed(session)} records.")
+        set_up_demo_logins(session)
+        print("Demo sign-in details are in README.md.")

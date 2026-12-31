@@ -55,3 +55,14 @@ class Account(HasId, Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=lambda: datetime.now(UTC))
 
     employee: Mapped[Employee] = relationship()
+
+
+class SignInSession(Base):
+    """One signed-in browser. Only a hash is stored, so a copy of the database can't sign in."""
+
+    __tablename__ = "sign_in_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=lambda: datetime.now(UTC))
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)

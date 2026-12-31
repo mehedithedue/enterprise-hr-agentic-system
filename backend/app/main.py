@@ -1,12 +1,59 @@
-from fastapi import FastAPI
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
-from app.settings import load_settings
+from fastapi import FastAPI, Request, Response
 
-settings = load_settings()  # First, so a wrong setting stops the app here with a clear message.
+from app.database import make_engine
+from app.errors import AppError, add_error_handlers, to_response
+from app.routes import accounts, auth, profiles
+from app.services.sign_in import AttemptLimiter
+from app.settings import Settings, load_settings
 
-app = FastAPI(title="HR Assistant API")
+
+def from_our_own_site(request: Request) -> bool:
+    """Browsers say where a request came from, and a web page can't fake it."""
+    site = request.headers.get("sec-fetch-site")
+    if site:
+        return site in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    # Neither header means it isn't a browser, so there is no signed-in browser to trick.
+    return origin is None or urlsplit(origin).netloc == request.headers.get("host")
 
 
-@app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def create_app(settings: Settings) -> FastAPI:
+    engine = make_engine(settings.database_url, settings.database_busy_timeout_ms)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="HR Assistant API", lifespan=lifespan)
+    app.state.engine = engine
+    app.state.limiter = AttemptLimiter()
+    add_error_handlers(app)
+
+    @app.middleware("http")
+    async def protect(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not from_our_own_site(request):
+            message = "This request came from another website."
+            return to_response(AppError(403, "wrong_origin", message))
+        response = await call_next(request)
+        # HR answers must not stay in a shared computer's browser cache.
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    app.include_router(auth.router)
+    app.include_router(accounts.router)
+    app.include_router(profiles.router)
+    return app
+
+
+app = create_app(load_settings())

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, String, Text, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, HasId, UtcDateTime, one_of
@@ -26,3 +26,9 @@ class AuditRecord(HasId, Base):
     record_id: Mapped[UUID | None]
     result: Mapped[AuditResult] = mapped_column(one_of(AuditResult, "result"))
     reason: Mapped[str | None] = mapped_column(Text)
+
+
+@event.listens_for(AuditRecord, "before_update")
+@event.listens_for(AuditRecord, "before_delete")
+def _refuse(*_: object) -> None:
+    raise RuntimeError("Audit records are never changed or deleted")

@@ -23,7 +23,8 @@ dist/
 *.tsbuildinfo
 
 # Course document: kept local until sharing it is confirmed as allowed
-Enterprise_HR_Agentic_System_Specification.pdf
+Enterprise_HR_Agentic_System_Specification.*
+docs/spec/
 
 # Personal agent settings
 CLAUDE.local.md

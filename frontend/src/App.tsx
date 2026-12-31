@@ -1,41 +1,60 @@
-import { useEffect, useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { BrowserRouter, Link, Route, Routes } from "react-router";
 
-type ApiStatus = "checking" | "connected" | "unavailable";
+import { createQueryClient, useMe } from "./api/queries";
+import { LoadError } from "./components/Messages";
+import { Shell } from "./components/Shell";
+import { AccountsPage } from "./features/accounts/AccountsPage";
+import { ChangePasswordPage, FirstPasswordPage } from "./features/auth/ChangePasswordPage";
+import { SignInPage } from "./features/auth/SignInPage";
+import { ProfilePage } from "./features/profile/ProfilePage";
 
-const statusText: Record<ApiStatus, string> = {
-  checking: "Checking the API...",
-  connected: "API connected",
-  unavailable: "The API isn't responding. Is the backend running?",
-};
+function NotFoundPage() {
+  return (
+    <>
+      <title>Page not found | HR Assistant</title>
+      <h1 className="text-3xl font-medium">Page not found</h1>
+      <Link to="/" className="mt-4 inline-block text-accent underline underline-offset-4">
+        Go to your profile
+      </Link>
+    </>
+  );
+}
 
-const statusDot: Record<ApiStatus, string> = {
-  checking: "bg-pending",
-  connected: "bg-approved",
-  unavailable: "bg-rejected",
-};
+function Screens() {
+  const { data: me, error, refetch } = useMe();
 
-export function App() {
-  const [status, setStatus] = useState<ApiStatus>("checking");
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch("/api/health", { signal: controller.signal })
-      .then((response) => setStatus(response.ok ? "connected" : "unavailable"))
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("unavailable");
-      });
-
-    return () => controller.abort();
-  }, []);
+  if (error && !me) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-6">
+        <LoadError error={error} onRetry={refetch} />
+      </main>
+    );
+  }
+  if (me === undefined) return null; // A moment while the session is checked
+  if (me === null) return <SignInPage />;
+  if (me.must_change_password) return <FirstPasswordPage name={me.name.split(" ")[0] ?? me.name} />;
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-24">
-      <h1 className="text-3xl font-medium">HR Assistant</h1>
-      <p role="status" className="mt-4 flex items-center gap-2 text-ink-secondary">
-        <span aria-hidden="true" className={`size-2 rounded-full ${statusDot[status]}`} />
-        {statusText[status]}
-      </p>
-    </main>
+    <Shell me={me}>
+      <Routes>
+        <Route path="/" element={<ProfilePage me={me} />} />
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/password" element={<ChangePasswordPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Shell>
+  );
+}
+
+export function App() {
+  const [client] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <Screens />
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

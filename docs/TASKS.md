@@ -23,26 +23,26 @@ See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the
 - [x] **2.5 Turn on SQLite safety settings.** Foreign keys, WAL mode and a waiting time for locks. *Done when a test proves that a bad reference is refused.*
 - [x] **2.6 Add made-up data.** At least 12 people, 3 managers, 1 HR administrator and 1 system administrator. People only: sign-in accounts come in 3.7. *Done when running it twice gives the same data.*
 - [x] **2.7 Start the frontend.** An empty React page that calls `/api/health`. *Done when one command starts both parts.*
-- [ ] **2.8 Run tests automatically.** Backend, frontend and code style. `make test` covers all but frontend tests so far. *Done when one command runs all of them.*
+- [x] **2.8 Run tests automatically.** Backend, frontend and code style. *Done when one command runs all of them.*
 
 **Step check:** a fresh copy of the project starts by following the README.
 
 ## Step 3: Login, permissions and audit
 
-- [ ] **3.1 Add login and logout.** Hash passwords and keep the session ID in a secure cookie. *Done when every route except login and health needs a session.*
-- [ ] **3.2 Build one permission check.** Every service asks the same function. *Done when it follows the role matrix.* [BR-01]
-- [ ] **3.3 Limit records by person.** Employees see their own records, and managers see their reports'. *Done when a test tries every pairing of roles.* [BR-02, BR-03]
-- [ ] **3.4 Add the audit history.** Store who, what, which record, the result and the time. *Done when denied attempts are saved too.* [M6]
-- [ ] **3.5 Protect the audit history.** The app can add rows but has no way to change or delete them. *Done when no such route or function exists.*
-- [ ] **3.6 Build the sign-in screen.** Show the person's name and role. There is no registration. *Done when each demo account can sign in.*
-- [ ] **3.7 Create demo accounts.** Generate a password for each and save them in a file Git ignores. *Done when no password is in the code.*
-- [ ] **3.8 Build the accounts screen.** The system administrator adds accounts, sets roles and resets passwords. *Done when they can't change their own role.*
+- [x] **3.1 Add login and logout.** Hash passwords and keep the session ID in a secure cookie. *Done when every route except login and health needs a session.*
+- [x] **3.2 Build one permission check.** Every service asks the same function. *Done when it follows the role matrix.* [BR-01]
+- [x] **3.3 Limit records by person.** Employees see their own records, and managers see their reports'. *Done when a test tries every pairing of roles.* [BR-02, BR-03]
+- [x] **3.4 Add the audit history.** Store who, what, which record, the result and the time. *Done when denied attempts are saved too.* [M6]
+- [x] **3.5 Protect the audit history.** The app can add rows but has no way to change or delete them. *Done when no such route or function exists.*
+- [x] **3.6 Build the sign-in screen.** Show the person's name and role. There is no registration. *Done when each demo account can sign in.*
+- [x] **3.7 Create demo accounts.** One shared demo password, set by `make db` and shown in the README. *Done when a test proves the README is right.*
+- [x] **3.8 Build the accounts screen.** The system administrator adds accounts, sets roles and resets passwords. *Done when they can't change their own role.*
 
 **Step check:** employee A can't read employee B's data, even by changing an ID in the address. [M4]
 
 ## Step 4: HR services, without AI
 
-- [ ] **4.1 Profile service.** Department and reporting manager. *Done when it returns only the signed-in person's data.* [BR-02]
+- [x] **4.1 Profile service.** Department and reporting manager. *Done when it returns only the signed-in person's data.* [BR-02]
 - [ ] **4.2 Leave balance service.** Allowance, used, reserved and remaining days. *Done when the sums match hand-worked examples.*
 - [ ] **4.3 Payroll service.** Read-only summary with a masked bank account. *Done when no function can change payroll.* [BR-07]
 - [ ] **4.4 Support tickets.** Category, summary and reference number. *Done when HR can see and update them.*
@@ -66,6 +66,7 @@ See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the
 - [ ] **5.11 Show team leave.** Managers see their direct reports' leave. *Done when nobody else's appears.* [BR-03]
 - [ ] **5.12 Show the audit history.** HR sees HR events, and the system administrator sees account events. *Done when both are read-only.*
 - [ ] **5.13 Change the dates.** A new request replaces the old one. *Done when a rejected change leaves approved leave as it was.* [BR-04]
+- [ ] **5.14 Build the My leave page.** Balances, requests and the year planner (`YearPlanner.tsx`), with the person's own leave instead of its examples. *Done when only leave that a person approved gets the stamp.* [BR-05]
 
 **Step check:** a request goes from draft to decision using only screens and API calls.
 

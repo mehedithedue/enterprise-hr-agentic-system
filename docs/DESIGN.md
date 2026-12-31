@@ -1,13 +1,13 @@
 # Design direction
 
-**Status: agreed.** The first real screens come in step 3. The colour values live in `frontend/src/index.css`.
+**Status: agreed.** The colour values live in `frontend/src/index.css`.
 
 ## The idea
 
 - **Product:** one place where employees get HR answers, see their own records and ask for leave, while people keep every decision.
 - **Character:** calm, exact, on your side.
 - **World:** the office wall planner and the ink stamp on a paper form.
-- **Moments:** leave is drawn as days on a planner strip, with weekends and holidays faded, in the balance view and on the Confirm card. The sign-in page shows a full year of the same planner.
+- **Moments:** leave is drawn as days on a planner strip, with weekends and holidays faded, in the balance view and on the Confirm card. The My leave page shows a full year of the same planner, with the person's own leave. The profile page shows the person's staff card.
 - **Signature:** the stamp. "Approved" or "Rejected" appears as an ink stamp with the person's name and date, only after a person decides. The assistant's own work never gets one, so the main rule of the product is visible.
 
 ```
@@ -22,7 +22,7 @@
 ## Colour
 
 - Backgrounds, borders and text are neutral grey. People look at this for a long time.
-- One accent, petrol ink `#0e5a6b`, marks the main action and the current selection. Nothing else uses it.
+- One accent, petrol ink `#0e5a6b`, marks the main action and the current selection. Printed things (the wall planner, the staff card) use it as their ink. Nothing else does.
 - Green, amber and red only mean approved, pending and rejected. A word always goes with the colour.
 - No gradients, glows, gradient text or emoji.
 
@@ -32,12 +32,15 @@
 - Sizes: 12, 14, 16, 20 and 30. Sentence case everywhere.
 - Spacing in steps of 4. Menu rows are 36 tall, cards have 20 to 24 of padding.
 - Corners: 8 for controls, 12 for cards, 16 for panels.
+- The logo is the HR icon in `frontend/public/` next to the product name.
 - Lucide icons at 16 with a 1.5 stroke, in the text colour. None as decoration.
 
 ## Layout
 
-- Menu on the left (256), chat in the middle, Steps and Sources on the right (320). Side panels become drawers on small screens.
+- Menu on the left (256), chat in the middle, Steps and Sources on the right (320). On small screens the menu opens from the top bar, and a side panel moves above the list it belongs to.
 - One main action per view.
+- The sign-in page is only the logo and the form. While developing, the demo logins are listed below it.
+- An action that takes something away asks once more, in place, and starts on Cancel.
 
 ## Words and motion
 

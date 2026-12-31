@@ -28,6 +28,7 @@ Everyone who signs in is also an employee, so everyone has the same rights over 
 | Action | Employee | Manager | HR administrator | System administrator |
 |---|---|---|---|---|
 | `profile.read` | Own | Own, Team | All | Own |
+| `profile.read_contact` (phone, address) | Own | Own | All | Own |
 | `profile.update_contact` | Own | Own | Own | Own |
 | `leave_balance.read` | Own | Own, Team | All | Own |
 | `leave_request.read` | Own | Own, Team, Assigned | All | Own |
@@ -45,7 +46,7 @@ Everyone who signs in is also an employee, so everyone has the same rights over 
 | `policy.manage` | No | No | All | No |
 | `chat.use` | Own | Own | Own | Own |
 | `chat.delete` | Own | Own | Own | Own |
-| `account.manage` | No | No | No | All, except own role |
+| `account.manage` | No | No | No | All, except own |
 | `audit.read` | No | No | HR events | Account events |
 
 An action that isn't in this table is refused.
@@ -71,7 +72,8 @@ HR chooses the readers when adding a policy. There is no default, so nobody publ
 - **People update only their own phone number and address.** Name, job, manager, role and pay are not contact details: those go to HR as a ticket.
 - **HR can't read other people's chats.** A chat can contain salary details.
 - **A manager sees direct reports only**, not the reports of their reports.
-- **A system administrator can't change their own role.** Otherwise they could make themselves HR and approve leave, which the specification rules out in section 4.
+- **A system administrator can't change their own account** on the accounts screen: not the role, not turning it off, not a reset. Otherwise they could make themselves HR and approve leave, which the specification rules out in section 4. It also means there is always one administrator left. They change their own password like everyone else.
+- **Turning an account off** ends its sessions at once and keeps the person's records. Accounts are never deleted.
 - **Known limit:** a system administrator who resets an HR password could sign in as that person. We reduce the risk: the reset is audited, the person is told, and they must choose a new password. A real system would also need a second approver or single sign-on.
 
 ## The assistant's rights

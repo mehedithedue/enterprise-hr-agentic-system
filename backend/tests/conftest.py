@@ -1,18 +1,41 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from shutil import copyfile
 
 import pytest
-from sqlalchemy import Engine
+from argon2 import PasswordHasher
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.database import make_engine, migrate
+from app.demo_logins import set_up_demo_logins
+from app.main import create_app
+from app.models import Employee
+from app.seed import seed
+from app.services import passwords
+from app.settings import Settings
+
+SignIn = Callable[[str], TestClient]
+
+
+@pytest.fixture(scope="session")
+def migrated_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """An empty database built once by the real migrations."""
+    file = tmp_path_factory.mktemp("migrated") / "empty.db"
+    migrate(f"sqlite:///{file}")
+    return file
 
 
 @pytest.fixture
-def engine(tmp_path: Path) -> Iterator[Engine]:
-    """A new database for each test, built by the real migrations."""
-    url = f"sqlite:///{tmp_path / 'test.db'}"
-    migrate(url)
+def url(tmp_path: Path, migrated_file: Path) -> str:
+    """A new database for each test."""
+    return f"sqlite:///{copyfile(migrated_file, tmp_path / 'test.db')}"
+
+
+@pytest.fixture
+def engine(url: str) -> Iterator[Engine]:
     engine = make_engine(url)
     yield engine
     engine.dispose()
@@ -22,3 +45,47 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
 def session(engine: Engine) -> Iterator[Session]:
     with Session(engine) as session:
         yield session
+
+
+@pytest.fixture
+def logins(session: Session, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """The made-up company with its demo accounts. Maps each email to its password."""
+    # Real settings are slow on purpose, which would only slow the tests down.
+    fast = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    monkeypatch.setattr(passwords, "hasher", fast)
+    seed(session)
+    return set_up_demo_logins(session)
+
+
+@pytest.fixture
+def app(url: str, logins: dict[str, str]) -> FastAPI:
+    return create_app(Settings(_env_file=None, database_url=url))
+
+
+@pytest.fixture
+def visitor(app: FastAPI) -> TestClient:
+    """A browser with nobody signed in."""
+    return TestClient(app, base_url="https://testserver")
+
+
+@pytest.fixture
+def sign_in(app: FastAPI, logins: dict[str, str]) -> SignIn:
+    def as_person(first_name: str) -> TestClient:
+        client = TestClient(app, base_url="https://testserver")
+        email = f"{first_name}@example.com"
+        response = client.post(
+            "/api/auth/sign-in", json={"email": email, "password": logins[email]}
+        )
+        assert response.status_code == 200, response.text
+        return client
+
+    return as_person
+
+
+@pytest.fixture
+def employee_id(session: Session, logins: dict[str, str]) -> Callable[[str], str]:
+    def find(first_name: str) -> str:
+        name = Employee.name.startswith(first_name.title() + " ")
+        return str(session.scalars(select(Employee.id).where(name)).one())
+
+    return find

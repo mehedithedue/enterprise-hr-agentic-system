@@ -5,6 +5,7 @@ description = "API for the Enterprise HR Agentic System"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.170.4",
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.1.10",

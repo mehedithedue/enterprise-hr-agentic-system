@@ -9,10 +9,11 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 | Task | Command |
 |---|---|
 | Install everything | `make install` |
-| Create or update the database, with made-up people | `make db` |
+| Create or update the database, people and demo logins | `make db` |
 | Create a migration after changing a model | `cd backend && uv run alembic revision --autogenerate -m "add x"`, then read it |
 | Start the API (8000) and the web app (5173) | `make dev` |
 | Run every check | `make test` |
+| Run one frontend test | `cd frontend && npx vitest run src/App.test.tsx` |
 | Run one backend test | `cd backend && uv run pytest tests/test_health.py -q` |
 | Format the backend | `cd backend && uv run ruff format .` |
 
@@ -49,6 +50,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 
 ## Code style
 
+- **Permissions:** add an action to the table in `docs/RULES.md` and to `backend/app/services/permissions.py`, then call `authorize()` before changing anything.
 - **Python:** 3.13, type hints on every function, Pydantic models for input and output. Routes stay thin and services hold the rules.
 - **TypeScript:** strict, no `any`. Screens show fields from the API and never work out permissions or balances.
 - **Comments** explain why, not what.
