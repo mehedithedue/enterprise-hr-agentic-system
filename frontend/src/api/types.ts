@@ -48,3 +48,30 @@ export interface List<Item> {
   items: Item[];
   next_cursor: string | null;
 }
+
+export type LeaveType = "annual" | "sick" | "unpaid";
+
+export interface LeaveBalance {
+  leave_type: LeaveType;
+  allowance_days: number;
+  carried_days: number;
+  carried_expire_on: string | null;
+  used_days: number;
+  reserved_days: number;
+  remaining_days: number;
+}
+
+export interface YearBalance {
+  year: number;
+  balances: LeaveBalance[];
+}
+
+export interface Payroll {
+  period: string;
+  gross_cents: number;
+  deductions_cents: number;
+  net_cents: number;
+  currency: string;
+  pay_date: string;
+  bank_account_last4: string;
+}

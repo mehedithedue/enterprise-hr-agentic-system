@@ -24,6 +24,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 - **A screen, a colour or words people read:** [docs/DESIGN.md](docs/DESIGN.md).
 - **Naming anything:** [GLOSSARY.md](GLOSSARY.md). Use its words in code, tests and screens.
 - **A library, the database or a leave rule:** [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/adr/](docs/adr/).
+- **How the built parts fit together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It describes only what exists today.
 - **What to do next:** [docs/TASKS.md](docs/TASKS.md).
 
 ## Rules that must never break
@@ -43,7 +44,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 2. Write a failing test and watch it fail for the right reason.
 3. Write the smallest code that passes.
 4. Run `make test` and read the output before saying it works.
-5. Tick the task, and update the docs above if behaviour changed.
+5. Tick the task, and update the docs above if behaviour changed. Compare `docs/ARCHITECTURE.md` with the code every time.
 6. Suggest a commit message. Commit or push only when asked.
 
 **Tests** check behaviour through a route or a service function, not private helpers. Each business rule has one test that is allowed and one that is refused. Tests never call a real model: use a fake one.

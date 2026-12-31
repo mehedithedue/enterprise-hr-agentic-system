@@ -1,0 +1,278 @@
+# How the app works today
+
+Read this to understand the app without opening the code. It describes **only what is built now**. [PLAN.md](PLAN.md) shows where we are going.
+
+It is compared with the code and updated with every part we build.
+
+| Works now | Not built yet |
+|---|---|
+| Sign in, sign out, change password | Asking for leave (step 4c) |
+| Accounts screen for the system administrator | Approving leave (4d) |
+| Own profile, and changing own phone and address | Tickets (4e) and policies (4f) |
+| Own leave balance and own latest payroll | Policy search by meaning (6) and the assistant (7) |
+| Permissions and audit history behind all of it | A screen to read the audit history (5) |
+
+There is **no AI in the app yet**.
+
+## The big picture
+
+```
+ Browser: React screens                       http://localhost:5173
+    |   sends the session cookie with every request
+    v
+ Vite: serves the screens, passes /api on
+    |
+    v
+ FastAPI                                      http://localhost:8000
+    |
+    |   1. Guard       Did a change come from our own site?
+    |   2. Who is it?  Cookie -> session -> account -> Actor
+    |   3. Route       Is the input the right shape?
+    |   4. Service     May they? What are the HR rules? Save it
+    v
+ SQLite: one file, backend/hr.db
+```
+
+Each layer has one job, and only talks to the next one:
+
+| Layer | Its job | It never |
+|---|---|---|
+| **Screen** `frontend/src/features/` | Shows what the API returns | Works out a balance or a permission |
+| **Route** `backend/app/routes/` | Checks the shape of the input, calls one service, shapes the answer | Holds an HR rule |
+| **Service** `backend/app/services/` | Checks permission, applies the rules, saves, writes the audit record | Asks who the user is |
+| **Model** `backend/app/models/` | Describes a table and the limits the database enforces | Knows about people or permissions |
+
+**Why so strict?** Later the assistant and the MCP server will call the same services. If a rule lived in a screen or a route, they would walk around it.
+
+## The idea that holds it together: the Actor
+
+An `Actor` is the signed-in person: their employee ID, name, email and role. It is built from the session and nothing else.
+
+Every service is created with one:
+
+```
+LeaveService(session, actor).get_own_balance()
+                      ^
+                      fixed before the method is called
+```
+
+No method takes "the current user" as input. So a request, and later the model, has no place to write someone else's name. The word "session" means two things here: the first argument is the *database* session, while the Actor comes from the *sign-in* session.
+
+The Actor says **who is asking**. The permission check says **what they may see**. Both are needed.
+
+## A request that works
+
+Sara opens **My leave**:
+
+```
+ Screen      GET /api/me/leave-balance          (no employee ID anywhere)
+ Who is it?  hash the cookie, find the session -> Actor(Sara, employee)
+ Route       is `year` missing, or between 2000 and 2100? yes
+ Service     authorize(Sara, leave_balance.read, Sara's record) -> allowed
+             read her allowances and requests, work out the balance
+ Route       turn it into JSON
+ Screen      draw the day strip
+```
+
+## A request that is refused
+
+Sara guesses an address with Omar's ID:
+
+```
+ GET /api/employees/<Omar's ID>/leave-balance
+ Service     authorize(Sara, leave_balance.read, Omar's record)
+             her role covers "Own" only, and this isn't hers
+             -> save an audit record: Sara, leave_balance.read, denied
+             -> 404 "We couldn't find that."
+```
+
+There are two kinds of refusal:
+
+| Answer | Meaning | Example |
+|---|---|---|
+| `403` | Your role can never do this, or not to your own record | Sara opens the accounts list |
+| `404` | Your role can do it, but not to this record | Sara opens Omar's balance |
+
+An ID that doesn't exist also gives `404`, and is audited in the same way. **If it didn't,** Sara could learn which IDs are real by comparing answers.
+
+The whole decision is one function, `authorize()` in `backend/app/services/permissions.py`. It reads a table copied from [RULES.md](RULES.md#role-matrix), and a test fails if the two differ.
+
+## A request that changes something
+
+Sara edits her phone number:
+
+```
+ PATCH /api/me/contact  {"phone": "416-555-0199"}
+ Guard       from our own site?                   no -> 403
+ Who is it?  signed in?                           no -> 401
+ Route       only `phone` and `address` sent?     no -> 422
+ Service     may she?                             no -> audit it, 403 or 404
+             is it a real phone number?           no -> 422, shown beside the field
+             change the number + add the audit record
+             commit both together
+ Screen      show the profile the server sent back
+```
+
+- **Both or neither.** The change and its audit record are saved in one commit, so a change can't be missing from the history.
+- **Extra fields are refused, not ignored.** Sending `salary` or `employee_id` fails the whole request.
+- **The history says "phone", not the number.** It is never deleted, so private values stay out of it.
+
+## Signing in
+
+```
+ email + password
+   -> too many tries? 5 in 15 minutes for one email and network address -> 429
+   -> check the password against its Argon2 hash
+   -> make a random secret
+        the browser gets the secret, in a cookie JavaScript can't read
+        the database gets only a hash of the secret
+```
+
+- **Someone who copies the database can't sign in with it,** because it holds only hashes.
+- **The account is read again on every request.** A new role, or an account that was turned off, counts at once.
+- **A wrong email and a wrong password look the same,** and take the same slow work, so nobody can test who has an account.
+- **A session lasts 12 hours.** Changing your password ends your other sessions.
+- **A temporary password must be changed first.** Until then, other routes answer `403`.
+- **There is no registration.** The system administrator creates accounts on the Accounts screen.
+
+Sign-in is a set of functions, not a service class, because there is no Actor until it finishes.
+
+## How a leave balance is worked out
+
+The database stores what each person starts the year with, and their requests. It doesn't store the result:
+
+```
+ remaining = allowance + carried - used - reserved
+
+ used      days in approved requests
+ reserved  days in requests still waiting for a decision
+```
+
+So when requests can be decided (step 4d), rejecting one will free its days with no extra code. **If we stored the result,** every approval, rejection and withdrawal would have to update it, and one mistake would leave it wrong.
+
+**Carried days end on 31 March.** After that, only the ones taken in time still count. Example: 20 days, 3 carried, and approved leave from Tuesday 30 March to Friday 2 April 2027 (4 days). Two of those days fall in March, so 2 carried days count:
+
+| | Allowance | Carried | Used | Remaining |
+|---|---|---|---|---|
+| On 31 March | 20 | 3 | 4 | 19 |
+| On 1 April | 20 | 2 | 4 | **18** |
+
+"Today" is always the date in Toronto, from `backend/app/clock.py`. Weekends and holidays are skipped by `backend/app/services/leave_days.py`.
+
+## Payroll
+
+`PayrollService` has one method, `get_own_summary()`. It takes no employee ID, so nobody, including HR, can ask for another person's payroll. No route changes payroll. Money is stored in whole cents, and only the last four digits of the bank account are stored.
+
+## Audit history
+
+Each record says who, which action, which record, the result, a short reason and when.
+
+| Audited | Not audited |
+|---|---|
+| Sign-ins, successful or refused, and sign-outs | Reading something you may read |
+| Every refusal by `authorize()` | A request with invalid input |
+| Every change to contact details, accounts and passwords | A sign-in stopped by the "too many tries" limit |
+
+The code can only add records. The model refuses normal updates and deletes.
+
+## The database
+
+| Table | Holds | Used by |
+|---|---|---|
+| `departments` | Department names | Profile |
+| `employees` | Name, job, phone, address, manager and backup approver | Everything |
+| `accounts` | Email, password hash, role, on or off | Sign-in, Accounts |
+| `sign_in_sessions` | One row for each signed-in browser | Every request |
+| `leave_allowances` | Days each person starts a year with, by leave type | Leave balance |
+| `leave_requests` | Dates, working days, status, approver and decision | Leave balance. Nobody can create one in the app yet |
+| `holidays` | Public holidays | Counting working days |
+| `payroll_summaries` | One row for each person and month | Payroll |
+| `audit_records` | The audit history | Written by services. No screen yet |
+| `tickets` | Questions for HR | Nothing yet (4e) |
+| `policies` | Policy title, version, readers and status | Nothing yet (4f) |
+| `policy_sections` | The text of each policy | Nothing yet (4f) |
+
+How they connect:
+
+```
+ departments --< employees --- accounts --< sign_in_sessions
+                   |   |
+                   |   '-- manager and backup approver are employees too
+                   |
+                   |--< leave_allowances
+                   |--< leave_requests    (requester, approver, decider)
+                   |--< payroll_summaries
+                   |--< tickets
+                   '--< audit_records     (who did it)
+
+ policies --< policy_sections             --<  means "has many"
+```
+
+**An employee and an account are different things.** An employee has HR records. An account lets them sign in. The made-up company has 12 employees, and 5 of them start with an account.
+
+**The database is the last guard.** Even if a service has a bug, SQLite refuses leave that ends before it starts, an approver who is the requester, or an approved request with no decider.
+
+## The screens
+
+```
+ App.tsx              asks GET /api/auth/me first
+   not signed in      -> sign-in page
+   temporary password -> choose a new password
+   signed in          -> menu + the chosen page
+```
+
+- **`frontend/src/api/client.ts`** sends requests and turns every error into one shape.
+- **`frontend/src/api/queries.ts`** has one hook for each read or change, using TanStack Query. It remembers answers, so moving between pages is quick.
+- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll and accounts.
+- **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
+- **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
+
+`frontend/src/components/YearPlanner.tsx` exists but no page shows it yet. It joins My leave in step 4c.
+
+## Every route
+
+| Route | Runs | Who gets an answer |
+|---|---|---|
+| `GET /api/health` | A fixed "ok" | Anyone |
+| `POST /api/auth/sign-in` | `sign_in()` | Anyone with an account |
+| `POST /api/auth/sign-out` | `sign_out()` | Signed in |
+| `GET /api/auth/me` | The Actor and their permissions | Signed in |
+| `POST /api/auth/change-password` | `change_password()` | Signed in |
+| `GET /api/me/profile` | `ProfileService.get_own_profile()` | Everyone, for themselves |
+| `PATCH /api/me/contact` | `ProfileService.update_own_contact()` | Everyone, for themselves |
+| `GET /api/employees/{employee_id}/profile` | `ProfileService.get_profile()` | The person, their manager (without phone and address), HR |
+| `GET /api/me/leave-balance` | `LeaveService.get_own_balance()` | Everyone, for themselves |
+| `GET /api/employees/{employee_id}/leave-balance` | `LeaveService.get_balance()` | The person, their manager, HR |
+| `GET /api/me/payroll` | `PayrollService.get_own_summary()` | Everyone, for themselves |
+| `GET /api/accounts` | `AccountService.list_accounts()` | System administrator |
+| `GET /api/accounts/candidates` | `AccountService.list_candidates()` | System administrator |
+| `POST /api/accounts` | `AccountService.create()` | System administrator |
+| `PATCH /api/accounts/{account_id}` | `AccountService.change()` | System administrator, never their own |
+| `POST /api/accounts/{account_id}/reset-password` | `AccountService.reset_password()` | System administrator, never their own |
+
+The two `/api/employees/...` routes work, but no screen uses them yet. [API.md](API.md) has the fields and errors. While the app runs, `http://localhost:8000/docs` lets you browse the same routes.
+
+## Starting and testing
+
+- **`make dev`** updates the tables, adds any missing made-up data, then starts the API and the screens. Running it again keeps your changes, except that it resets a changed demo password.
+- **`make test`** runs every check. Each backend test gets its own new database built by the real migrations, so tests never touch yours.
+
+## If you know Laravel
+
+| Here | Laravel |
+|---|---|
+| FastAPI route function | Controller method |
+| `Depends(...)` | Service container injection |
+| `CurrentActor` | `auth` middleware plus `$request->user()` |
+| Pydantic `Input` model | Form Request, but unknown fields are refused |
+| Pydantic `Output` model | API Resource |
+| `authorize()` | Gate or Policy, which also audits refusals |
+| SQLAlchemy model and `Session` | Eloquent, but nothing is saved until `commit()` |
+| Alembic, `app/seeders/` | Migrations, seeders |
+
+## Known limits
+
+- **Wrong passwords are counted in memory.** Restarting the API clears the count, and two servers would count separately.
+- **The audit history is protected by our code, not by the database.** Someone who can open the database file could still edit it.
+- **Payroll shows only the latest month.** The API can return an earlier one, but the screen has no month picker.
+- **SQLite allows one writer at a time.** That is fine for a demo. [DECISIONS.md](DECISIONS.md) covers the move to PostgreSQL.

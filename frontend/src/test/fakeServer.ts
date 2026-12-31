@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { Account, Me, Profile } from "../api/types";
+import type { Account, Me, Payroll, Profile, YearBalance } from "../api/types";
 
 export interface Call {
   route: string;
@@ -43,7 +43,7 @@ export const sara: Me = {
   email: "sara@example.com",
   role: "employee",
   must_change_password: false,
-  permissions: ["profile.read"],
+  permissions: ["profile.read", "profile.update_contact", "leave_balance.read", "payroll.read"],
 };
 
 export const alex: Me = {
@@ -86,4 +86,38 @@ export const alexAccount: Account = {
   email: "alex@example.com",
   role: "system_admin",
   can_change: false,
+};
+
+export const saraBalance: YearBalance = {
+  year: 2027,
+  balances: [
+    {
+      leave_type: "annual",
+      allowance_days: 20,
+      carried_days: 3,
+      carried_expire_on: "2027-03-31",
+      used_days: 4,
+      reserved_days: 2,
+      remaining_days: 17,
+    },
+    {
+      leave_type: "sick",
+      allowance_days: 10,
+      carried_days: 0,
+      carried_expire_on: null,
+      used_days: 0,
+      reserved_days: 0,
+      remaining_days: 10,
+    },
+  ],
+};
+
+export const saraPayroll: Payroll = {
+  period: "2026-12",
+  gross_cents: 620000,
+  deductions_cents: 148800,
+  net_cents: 471200,
+  currency: "CAD",
+  pay_date: "2026-12-31",
+  bank_account_last4: "4822",
 };

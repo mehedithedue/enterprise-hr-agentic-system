@@ -54,7 +54,7 @@ Steps 1 to 4 build a small HR app that works with no AI. From step 6 the assista
 14. **Agent and tools.** 15. **Flow and memory.** 16. **Pause and resume.** 17. **Specialists, guardrails and MCP.** *Check for each: the Part A tests still pass, with no change to the screens or HR services.*
 18. **Compare the two.** *Check: accuracy, speed, cost and code size are published.*
 
-[TASKS.md](TASKS.md) has the tasks for every step. Finish a step's check before starting the next.
+[TASKS.md](TASKS.md) has the tasks for every step, and [ARCHITECTURE.md](ARCHITECTURE.md) shows what is built so far. Finish a step's check before starting the next.
 
 ## Later
 

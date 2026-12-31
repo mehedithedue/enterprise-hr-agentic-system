@@ -1,4 +1,13 @@
-import { KeyRound, LogOut, Menu, UserRound, UsersRound, X } from "lucide-react";
+import {
+  CalendarDays,
+  KeyRound,
+  LogOut,
+  Menu,
+  UserRound,
+  UsersRound,
+  WalletCards,
+  X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 
@@ -62,6 +71,18 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <UserRound {...icon} />
             Your profile
           </MenuLink>
+          {me.permissions.includes("leave_balance.read") && (
+            <MenuLink to="/leave">
+              <CalendarDays {...icon} />
+              My leave
+            </MenuLink>
+          )}
+          {me.permissions.includes("payroll.read") && (
+            <MenuLink to="/payroll">
+              <WalletCards {...icon} />
+              Payroll
+            </MenuLink>
+          )}
           {me.permissions.includes("account.manage") && (
             <MenuLink to="/accounts">
               <UsersRound {...icon} />

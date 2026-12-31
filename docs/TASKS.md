@@ -51,9 +51,9 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **4b. Employee and payroll**
 
-- [ ] **4.3 Update contact details.** Own phone and address, on the profile page. *Done when any other field is refused.* [BR-02]
-- [ ] **4.4 Show leave balance.** Allowance, used, reserved and remaining days. *Done when the sums match hand-worked examples.*
-- [ ] **4.5 Show payroll.** Read-only summary with a masked bank account. *Done when no function can change payroll.* [BR-07]
+- [x] **4.3 Update contact details.** Own phone and address, on the profile page. *Done when any other field is refused.* [BR-02]
+- [x] **4.4 Show leave balance.** Allowance, used, reserved and remaining days. *Done when the sums match hand-worked examples.*
+- [x] **4.5 Show payroll.** Read-only summary with a masked bank account. *Done when no function can change payroll.* [BR-07]
 
 **4c. Leave**
 

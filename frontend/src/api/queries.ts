@@ -8,9 +8,20 @@ import {
 } from "@tanstack/react-query";
 
 import { ApiError, api } from "./client";
-import type { Account, AccountWithPassword, Candidate, List, Me, Profile, Role } from "./types";
+import type {
+  Account,
+  AccountWithPassword,
+  Candidate,
+  List,
+  Me,
+  Payroll,
+  Profile,
+  Role,
+  YearBalance,
+} from "./types";
 
 const ME = ["me"];
+const PROFILE = ["profile"];
 const ACCOUNTS = ["accounts"];
 
 export function createQueryClient(): QueryClient {
@@ -81,7 +92,28 @@ export function useChangePassword() {
 }
 
 export function useMyProfile() {
-  return useQuery({ queryKey: ["profile"], queryFn: () => api<Profile>("/me/profile") });
+  return useQuery({ queryKey: PROFILE, queryFn: () => api<Profile>("/me/profile") });
+}
+
+export function useUpdateContact() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (contact: { phone: string; address: string }) =>
+      api<Profile>("/me/contact", { method: "PATCH", body: contact }),
+    onSuccess: (profile) => client.setQueryData(PROFILE, profile),
+  });
+}
+
+/** Without a year, the server chooses the one we are in. */
+export function useLeaveBalance(year?: number) {
+  return useQuery({
+    queryKey: ["leave-balance", year ?? "this year"],
+    queryFn: () => api<YearBalance>(`/me/leave-balance${year ? `?year=${year}` : ""}`),
+  });
+}
+
+export function useMyPayroll() {
+  return useQuery({ queryKey: ["payroll"], queryFn: () => api<Payroll>("/me/payroll") });
 }
 
 export function useAccounts() {

@@ -2,7 +2,7 @@
 
 An HR assistant that answers policy questions with sources, looks up your own records, and prepares leave requests. **People keep every decision:** the assistant has no way to approve anything.
 
-> **Status:** step 3 of 18 is done. You can sign in, see your profile, and manage accounts as the system administrator. Permissions and the audit history work underneath. There is no leave workflow or assistant yet.
+> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, and manage accounts as the system administrator. Permissions and the audit history work underneath. There are no leave requests and no assistant yet.
 
 This is a learning project with made-up data only. Don't use it with real employee information.
 
@@ -28,11 +28,11 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 
 | Email | Role | Sees |
 |---|---|---|
-| `sara@example.com` | Employee | Own profile |
-| `omar@example.com` | Employee | Own profile |
-| `maya@example.com` | Manager | Own profile |
-| `hana@example.com` | HR administrator | Own profile |
-| `alex@example.com` | System administrator | Own profile and accounts |
+| `sara@example.com` | Employee | Own profile, leave balance and payroll |
+| `omar@example.com` | Employee | The same for their own records |
+| `maya@example.com` | Manager | The same for their own records |
+| `hana@example.com` | HR administrator | The same for their own records |
+| `alex@example.com` | System administrator | The same for their own records, and accounts |
 
 The password is public because the people are made up, so don't put this app on the internet with these accounts. If you change one of these passwords, `make db` or `make dev` puts it back.
 
@@ -42,6 +42,7 @@ No API key is needed yet. From step 6, copy `.env.example` to `.env` and add you
 
 | Read | For |
 |---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app works today, without reading the code |
 | [docs/RULES.md](docs/RULES.md) | Who may do what, leave statuses, and the test for each business rule |
 | [docs/API.md](docs/API.md) | Routes, fields and errors |
 | [docs/DESIGN.md](docs/DESIGN.md) | How the screens should look and read |

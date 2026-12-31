@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts and profiles. Each section names the step that builds it.
+Built so far: health, sign-in, accounts and employee information, except `GET /api/team`. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -105,9 +105,11 @@ A session lasts 12 hours. Changing a password needs at least 12 characters and s
 | `PATCH /api/me/contact` | Sends `phone` or `address`. Returns the profile |
 | `GET /api/me/leave-balance?year=2027` | Balance for each leave type |
 | `GET /api/me/payroll?period=2026-12` | One summary. Without `period`, the latest |
-| `GET /api/team` | Direct reports |
+| `GET /api/team` | Direct reports. Built in step 5 with team leave |
 | `GET /api/employees/{id}/profile` | Same as `/me/profile`. `phone` and `address` are `null` when the reader may not see them |
 | `GET /api/employees/{id}/leave-balance?year=2027` | Same as `/me/leave-balance` |
+
+`PATCH /api/me/contact` refuses any other field. The audit history saves which fields changed, never the new values.
 
 There is no route for another person's payroll, and no route that changes payroll.
 
@@ -128,7 +130,7 @@ There is no route for another person's payroll, and no route that changes payrol
 }
 ```
 
-`remaining_days` = `allowance_days` + `carried_days` - `used_days` - `reserved_days`. After `carried_expire_on`, unused carried days no longer count. Unpaid leave has no balance, so it isn't listed.
+`remaining_days` = `allowance_days` + `carried_days` - `used_days` - `reserved_days`. Without `year`, it is the current one in Toronto. Carried days are used first. After `carried_expire_on`, `carried_days` shrinks to the ones used in time, so the sum above stays true. `carried_expire_on` is `null` when nothing was carried. Unpaid leave has no balance, so it isn't listed.
 
 ```json
 {

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, Response
 
 from app.database import make_engine
 from app.errors import AppError, add_error_handlers, to_response
-from app.routes import accounts, auth, profiles
+from app.routes import accounts, auth, leave, payroll, profiles
 from app.services.sign_in import AttemptLimiter
 from app.settings import Settings, load_settings
 
@@ -53,6 +53,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(accounts.router)
     app.include_router(profiles.router)
+    app.include_router(leave.router)
+    app.include_router(payroll.router)
     return app
 
 
