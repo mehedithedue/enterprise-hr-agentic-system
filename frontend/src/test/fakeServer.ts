@@ -47,6 +47,15 @@ export const sara: Me = {
   permissions: ["profile.read", "profile.update_contact", "leave_balance.read", "payroll.read"],
 };
 
+export const maya: Me = {
+  id: "maya",
+  name: "Maya Chen",
+  email: "maya@example.com",
+  role: "manager",
+  must_change_password: false,
+  permissions: ["profile.read", "leave_balance.read", "leave_request.decide"],
+};
+
 export const alex: Me = {
   id: "alex",
   name: "Alex Morgan",

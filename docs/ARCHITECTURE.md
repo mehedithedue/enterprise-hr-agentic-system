@@ -6,11 +6,12 @@ It is compared with the code and updated with every part we build.
 
 | Works now | Not built yet |
 |---|---|
-| Sign in, sign out, change password | Approving or rejecting leave (step 4d) |
-| Accounts screen for the system administrator | Tickets (4e) and policies (4f) |
-| Own profile, and changing own phone and address | Policy search by meaning (6) and the assistant (7) |
-| Own leave balance, latest payroll and year planner | Withdrawing leave or changing its dates (5) |
-| Asking for leave, and following its status | A screen to read the audit history (5) |
+| Sign in, sign out, change password | Tickets (step 4e) and policies (4f) |
+| Accounts screen for the system administrator | Policy search by meaning (6) and the assistant (7) |
+| Own profile, and changing own phone and address | Withdrawing leave or changing its dates (5) |
+| Own leave balance, latest payroll and year planner | A screen to read the audit history (5) |
+| Asking for leave, and following its status | |
+| Approving or rejecting leave | |
 | Permissions and audit history behind all of it | |
 
 There is **no AI in the app yet**.
@@ -149,7 +150,7 @@ The database stores what each person starts the year with, and their requests. I
  reserved  days in requests still waiting for a decision
 ```
 
-So when requests can be decided (step 4d), rejecting one will free its days with no extra code. **If we stored the result,** every approval, rejection and withdrawal would have to update it, and one mistake would leave it wrong.
+So rejecting a request frees its days with no extra code. **If we stored the result,** every approval, rejection and withdrawal would have to update it, and one mistake would leave it wrong.
 
 **Carried days end on 31 March.** After that, only the ones taken in time still count. Example: 20 days, 3 carried, and approved leave from Tuesday 30 March to Friday 2 April 2027 (4 days). Two of those days fall in March, so 2 carried days count:
 
@@ -193,6 +194,30 @@ A draft holds no days and is only a preparation. Later the assistant can prepare
 **Who decides?** The manager, or the manager's backup when the manager is on leave today or has no working account that may decide. If neither can, the request stays `submitted` and the screen says that HR will choose. See [RULES.md](RULES.md#who-becomes-the-approver).
 
 **The stamp** on My leave is drawn only from a saved decision: who decided, and when. A request that was only sent never shows the word "Approved".
+
+## Deciding on leave
+
+```
+ Maya opens Approvals   GET the requests waiting for her, and nobody else's
+ Approve or Reject      POST the decision, with an optional comment
+ Service                may she decide this one?         no -> audit it, 403 or 404
+                        is it still waiting?             no -> 409
+                        if approving, enough days?       no -> 422
+                        save the status, who, when and the comment
+ Sara opens My leave    sees the stamp with Maya's name
+```
+
+**Two things must both be true:** the role may decide, and the request names this person as its approver. So another manager gets `404`, and nobody can decide their own request. If the service missed that last one, the database would still refuse it.
+
+**A decision is final.** If two answers arrive at the same moment, the second waits, then finds the request already decided and gets `409`.
+
+**Only this page can decide.** The assistant will have no tool for it, so nobody can talk it into approving. See [ADR 0002](adr/0002-managers-decide-outside-the-chat.md).
+
+## Who reports to whom
+
+The org chart is in the database, not in the code. In `employees`, `manager_id` names the person's manager and `backup_approver_id` names who decides in their place. A role is a different thing: it says whether someone **may** decide, and the reporting line says **whose** leave reaches them.
+
+The approver is saved on each request when it is sent, so a later change of manager doesn't move it. No screen changes the org chart. It comes from the made-up company in `backend/app/seeders/company.py`.
 
 ## Payroll
 
@@ -279,8 +304,9 @@ How they connect:
 | `POST /api/leave-requests/check` | `LeaveService.check()` | Everyone, for themselves |
 | `POST /api/leave-requests` | `LeaveService.create()` | Everyone, for themselves |
 | `POST /api/leave-requests/{request_id}/submit` | `LeaveService.submit()` | The person who made the draft |
-| `GET /api/leave-requests` | `LeaveService.list_own()` | Everyone, for themselves |
+| `GET /api/leave-requests` | `LeaveService.list_own()`, or `list_assigned()` with `?scope=assigned` | Everyone, for themselves. Managers and HR, for requests waiting for them |
 | `GET /api/leave-requests/{request_id}` | `LeaveService.get()` | The person, their manager, the approver, HR |
+| `POST /api/leave-requests/{request_id}/decision` | `LeaveService.decide()` | The named approver, never the requester |
 | `GET /api/me/payroll` | `PayrollService.get_own_summary()` | Everyone, for themselves |
 | `GET /api/accounts` | `AccountService.list_accounts()` | System administrator |
 | `GET /api/accounts/candidates` | `AccountService.list_candidates()` | System administrator |
@@ -310,7 +336,7 @@ The two `/api/employees/...` routes and reading one leave request by its ID work
 
 ## Known limits
 
-- **A sent request can't be decided or withdrawn yet.** That comes in steps 4d and 5. When neither the manager nor the backup can decide, it waits until HR can assign someone (step 5).
+- **A sent request can't be withdrawn yet.** That comes in step 5. When neither the manager nor the backup can decide, it waits until HR can assign someone (step 5).
 - **A draft can be left behind** when the connection breaks between creating and sending. It holds no days and isn't listed.
 - **Wrong passwords are counted in memory.** Restarting the API clears the count, and two servers would count separately.
 - **The audit history is protected by our code, not by the database.** Someone who can open the database file could still edit it.

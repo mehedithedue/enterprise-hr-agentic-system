@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app import clock
@@ -31,6 +31,7 @@ SICK_LEAVE_CAN_START = timedelta(days=7)
 NEXT_STATUS = {
     LeaveStatus.DRAFT: {LeaveStatus.SUBMITTED},
     LeaveStatus.SUBMITTED: {LeaveStatus.PENDING_APPROVAL},
+    LeaveStatus.PENDING_APPROVAL: {LeaveStatus.APPROVED, LeaveStatus.REJECTED},
 }
 
 
@@ -187,13 +188,7 @@ class LeaveService:
     def _balance_problems(
         self, leave_type: LeaveType, start: date, end: date, working_days: int
     ) -> list[Problem]:
-        allowance = self._session.scalar(
-            select(LeaveAllowance).where(
-                LeaveAllowance.employee_id == self._actor.employee_id,
-                LeaveAllowance.leave_type == leave_type,
-                LeaveAllowance.year == start.year,
-            )
-        )
+        allowance = self._allowance(self._actor.employee_id, leave_type, start.year)
         if allowance is None:
             message = f"There is no {leave_type} leave balance for {start.year} yet."
             return [Problem("insufficient_balance", message)]
@@ -214,6 +209,30 @@ class LeaveService:
                 f"{_day(_carried_until(start.year))}."
             )
         return [Problem("insufficient_balance", message)]
+
+    def _allowance(
+        self, employee_id: UUID, leave_type: LeaveType, year: int
+    ) -> LeaveAllowance | None:
+        return self._session.scalar(
+            select(LeaveAllowance).where(
+                LeaveAllowance.employee_id == employee_id,
+                LeaveAllowance.leave_type == leave_type,
+                LeaveAllowance.year == year,
+            )
+        )
+
+    def _is_overdrawn(self, request: LeaveRequest) -> bool:
+        """Whether the days no longer add up. The request's own days are already counted."""
+        if request.leave_type is LeaveType.UNPAID:
+            return False
+        allowance = self._allowance(
+            request.requester_id, request.leave_type, request.start_date.year
+        )
+        if allowance is None:
+            return True
+        requests = self._holding_days(allowance)
+        carried = self._carried_in_time(allowance, _dates(requests))
+        return sum(r.working_days for r in requests) > allowance.allowance_days + carried
 
     # Requests
 
@@ -265,20 +284,46 @@ class LeaveService:
         self._session.commit()
         return request
 
+    def decide(self, request_id: UUID, approve: bool, comment: str | None = None) -> LeaveRequest:
+        """Records the approver's answer. Only a screen calls this: the assistant has no such tool.
+        See docs/adr/0002-managers-decide-outside-the-chat.md."""
+        # A write, so a second answer at the same moment waits and then finds the first one.
+        this = LeaveRequest.id == request_id
+        self._session.execute(update(LeaveRequest).where(this).values(status=LeaveRequest.status))
+        request = self._authorized_request(Action.LEAVE_REQUEST_DECIDE, request_id)
+        waiting = request.status is LeaveStatus.PENDING_APPROVAL
+        if approve and waiting and self._is_overdrawn(request):
+            message = f"{request.requester.name} no longer has enough days for this request."
+            raise AppError(422, "insufficient_balance", message)
+        _move(request, LeaveStatus.APPROVED if approve else LeaveStatus.REJECTED)
+        request.decided_by_id = self._actor.employee_id
+        request.decided_at = datetime.now(UTC)
+        request.decision_comment = (comment or "").strip() or None
+        self._audit(request, Action.LEAVE_REQUEST_DECIDE, reason=request.status)
+        self._session.commit()
+        return request
+
     def list_own(self) -> Sequence[LeaveRequest]:
         """What the actor asked for, latest leave first. Drafts were never sent, so not those."""
         me = self._actor.employee_id
         own = Record("leave_request", owner_id=me)
         authorize(self._session, self._actor, Action.LEAVE_REQUEST_READ, own)
         return self._session.scalars(
-            select(LeaveRequest)
+            _with_people()
             .where(LeaveRequest.requester_id == me, LeaveRequest.status != LeaveStatus.DRAFT)
-            .options(
-                joinedload(LeaveRequest.requester),
-                joinedload(LeaveRequest.approver),
-                joinedload(LeaveRequest.decided_by),
-            )
             .order_by(LeaveRequest.start_date.desc())
+        ).all()
+
+    def list_assigned(self) -> Sequence[LeaveRequest]:
+        """What is waiting for the actor's decision, soonest leave first."""
+        authorize(self._session, self._actor, Action.LEAVE_REQUEST_DECIDE)
+        return self._session.scalars(
+            _with_people()
+            .where(
+                LeaveRequest.approver_id == self._actor.employee_id,
+                LeaveRequest.status == LeaveStatus.PENDING_APPROVAL,
+            )
+            .order_by(LeaveRequest.start_date)
         ).all()
 
     def get(self, request_id: UUID) -> LeaveRequest:
@@ -357,6 +402,14 @@ class LeaveService:
             record_id=request.id,
             reason=reason,
         )
+
+
+def _with_people() -> Select[tuple[LeaveRequest]]:
+    return select(LeaveRequest).options(
+        joinedload(LeaveRequest.requester),
+        joinedload(LeaveRequest.approver),
+        joinedload(LeaveRequest.decided_by),
+    )
 
 
 def _move(request: LeaveRequest, status: LeaveStatus) -> None:

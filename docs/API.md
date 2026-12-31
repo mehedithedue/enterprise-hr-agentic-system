@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts, employee information except `GET /api/team`, and checking, sending and reading leave requests. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information except `GET /api/team`, and leave requests from asking to a decision. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -170,7 +170,7 @@ There is no route for another person's payroll, and no route that changes payrol
 
 ## Leave requests (step 4, extras in step 5)
 
-Built now: check, create, submit, read one, and `scope=own`. Part 4d adds the decision route and the `assigned` scope. Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
+Built now: check, create, submit, read one, decide, and the `own` and `assigned` scopes. Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
 
 | Route | Sends | Returns |
 |---|---|---|
@@ -190,7 +190,9 @@ Built now: check, create, submit, read one, and `scope=own`. Part 4d adds the de
 
 **Sending the same `Idempotency-Key` twice returns the first result.** A double click or a retry can't create a second submission, even from a second draft. Sending an already sent request with another key gives `409 invalid_status_change`.
 
-Creating and submitting both check the leave rules. When one fails, the error's `code` is the first problem and its `message` lists all of them. The list shows only requests that were sent, latest leave first, so no drafts.
+Creating and submitting both check the leave rules. When one fails, the error's `code` is the first problem and its `message` lists all of them. `scope=own` shows only requests that were sent, latest leave first, so no drafts. `scope=assigned` shows what is waiting for the person's decision, soonest leave first, and is `403` for roles that never decide.
+
+A decision is final: a second one gives `409 invalid_status_change`. Approving checks the balance again, and rejecting doesn't.
 
 ```json
 {

@@ -47,6 +47,11 @@ class NewLeaveRequest(LeaveDates):
     note: str | None = Field(default=None, max_length=500)
 
 
+class LeaveDecision(Input):
+    decision: Literal["approved", "rejected"]
+    comment: str | None = Field(default=None, max_length=500)
+
+
 class ProblemOut(Output):
     code: str
     message: str
@@ -145,8 +150,9 @@ def post_leave_request(new: NewLeaveRequest, leave: Leave) -> LeaveRequestOut:
 
 
 @router.get("/leave-requests")
-def get_leave_requests(leave: Leave, scope: Literal["own"] = "own") -> LeaveRequestList:
-    return LeaveRequestList(items=[_out(request) for request in leave.list_own()])
+def get_leave_requests(leave: Leave, scope: Literal["own", "assigned"] = "own") -> LeaveRequestList:
+    requests = leave.list_own() if scope == "own" else leave.list_assigned()
+    return LeaveRequestList(items=[_out(request) for request in requests])
 
 
 @router.get("/leave-requests/{request_id}")
@@ -159,3 +165,8 @@ def post_leave_submit(
     request_id: UUID, leave: Leave, idempotency_key: IdempotencyKey
 ) -> LeaveRequestOut:
     return _out(leave.submit(request_id, idempotency_key))
+
+
+@router.post("/leave-requests/{request_id}/decision")
+def post_leave_decision(request_id: UUID, answer: LeaveDecision, leave: Leave) -> LeaveRequestOut:
+    return _out(leave.decide(request_id, answer.decision == "approved", answer.comment))

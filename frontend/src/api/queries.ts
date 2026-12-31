@@ -125,6 +125,23 @@ export function useMyLeaveRequests() {
   });
 }
 
+/** Requests waiting for this person's decision. */
+export function useAssignedRequests() {
+  return useQuery({
+    queryKey: [...LEAVE_REQUESTS, "assigned"],
+    queryFn: () => api<List<LeaveRequest>>("/leave-requests?scope=assigned"),
+  });
+}
+
+export function useDecide(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: { decision: "approved" | "rejected"; comment: string | null }) =>
+      api<LeaveRequest>(`/leave-requests/${id}/decision`, { method: "POST", body: answer }),
+    onSuccess: () => client.invalidateQueries({ queryKey: LEAVE_REQUESTS }),
+  });
+}
+
 /** Asks the server whether these dates are possible. It saves nothing. */
 export function useLeaveCheck(dates: LeaveDates | null) {
   return useQuery({

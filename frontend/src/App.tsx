@@ -8,6 +8,7 @@ import { Shell } from "./components/Shell";
 import { AccountsPage } from "./features/accounts/AccountsPage";
 import { ChangePasswordPage, FirstPasswordPage } from "./features/auth/ChangePasswordPage";
 import { SignInPage } from "./features/auth/SignInPage";
+import { ApprovalsPage } from "./features/leave/ApprovalsPage";
 import { LeavePage } from "./features/leave/LeavePage";
 import { PayrollPage } from "./features/payroll/PayrollPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
@@ -43,6 +44,7 @@ function Screens() {
       <Routes>
         <Route path="/" element={<ProfilePage me={me} />} />
         <Route path="/leave" element={<LeavePage />} />
+        <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
         <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/password" element={<ChangePasswordPage />} />

@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ClipboardCheck,
   KeyRound,
   LogOut,
   Menu,
@@ -75,6 +76,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <MenuLink to="/leave">
               <CalendarDays {...icon} />
               My leave
+            </MenuLink>
+          )}
+          {me.permissions.includes("leave_request.decide") && (
+            <MenuLink to="/approvals">
+              <ClipboardCheck {...icon} />
+              Approvals
             </MenuLink>
           )}
           {me.permissions.includes("payroll.read") && (

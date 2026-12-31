@@ -66,8 +66,8 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **4d. Approval**
 
-- [ ] **4.12 Approve or reject.** Save the person, time and optional comment. *Done when only the assigned approver succeeds.* [BR-05, M5]
-- [ ] **4.13 Build the Approvals page.** List, details, approve and reject. *Done when a manager sees only their own assigned requests, and the employee sees the decision and comment on My leave.* [D4]
+- [x] **4.12 Approve or reject.** Save the person, time and optional comment. *Done when only the assigned approver succeeds.* [BR-05, M5]
+- [x] **4.13 Build the Approvals page.** List, details, approve and reject. *Done when a manager sees only their own assigned requests, and the employee sees the decision and comment on My leave.* [D4]
 
 **4e. HR support**
 
