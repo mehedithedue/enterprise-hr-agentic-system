@@ -51,7 +51,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 ## Code style
 
 - **Permissions:** add an action to the table in `docs/RULES.md` and to `backend/app/services/permissions.py`, then call `authorize()` before changing anything.
-- **Python:** 3.13, type hints on every function, Pydantic models for input and output. Routes stay thin and services hold the rules.
+- **Python:** 3.13, type hints on every function, Pydantic models for input and output. Routes stay thin and services hold the rules. A service is a class created with the signed-in person, such as `ProfileService(session, actor)`, and its methods never take the current user.
 - **TypeScript:** strict, no `any`. Screens show fields from the API and never work out permissions or balances.
 - **Comments** explain why, not what.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat(leave): refuse overlapping requests`.

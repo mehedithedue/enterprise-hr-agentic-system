@@ -10,11 +10,14 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.database import make_engine, migrate
-from app.demo_logins import set_up_demo_logins
 from app.main import create_app
 from app.models import Employee
-from app.seed import seed
+from app.seeders.company import seed
+from app.seeders.demo_logins import set_up_demo_logins
 from app.services import passwords
+from app.services.permissions import Actor
+from app.services.sign_in import AttemptLimiter
+from app.services.sign_in import sign_in as start_session
 from app.settings import Settings
 
 SignIn = Callable[[str], TestClient]
@@ -89,3 +92,14 @@ def employee_id(session: Session, logins: dict[str, str]) -> Callable[[str], str
         return str(session.scalars(select(Employee.id).where(name)).one())
 
     return find
+
+
+@pytest.fixture
+def actor(session: Session, logins: dict[str, str]) -> Callable[[str], Actor]:
+    """A signed-in person without a browser, for calling a service the way a tool will."""
+
+    def as_person(first_name: str) -> Actor:
+        email = f"{first_name}@example.com"
+        return start_session(session, AttemptLimiter(), email, logins[email], address="")[0]
+
+    return as_person

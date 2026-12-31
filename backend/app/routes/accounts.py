@@ -1,12 +1,12 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import Field
 
 from app.models import Account, Role
 from app.routes.dependencies import CurrentActor, Database, Input, Output
-from app.services import accounts
-from app.services.permissions import Actor
+from app.services.accounts import AccountService
 
 router = APIRouter(prefix="/api/accounts", tags=["Accounts"])
 
@@ -55,7 +55,14 @@ class CandidateList(Output):
     next_cursor: str | None = None
 
 
-def _out(actor: Actor, account: Account) -> AccountOut:
+def account_service(session: Database, actor: CurrentActor) -> AccountService:
+    return AccountService(session, actor)
+
+
+Accounts = Annotated[AccountService, Depends(account_service)]
+
+
+def _out(accounts: AccountService, account: Account) -> AccountOut:
     return AccountOut(
         id=account.id,
         employee_id=account.employee_id,
@@ -65,38 +72,33 @@ def _out(actor: Actor, account: Account) -> AccountOut:
         role=account.role,
         active=account.active,
         must_change_password=account.must_change_password,
-        can_change=accounts.can_change(actor, account),
+        can_change=accounts.can_change(account),
     )
 
 
 @router.get("")
-def get_accounts(actor: CurrentActor, session: Database) -> AccountList:
-    return AccountList(items=[_out(actor, a) for a in accounts.list_accounts(session, actor)])
+def get_accounts(accounts: Accounts) -> AccountList:
+    return AccountList(items=[_out(accounts, a) for a in accounts.list_accounts()])
 
 
 @router.get("/candidates")
-def get_candidates(actor: CurrentActor, session: Database) -> CandidateList:
-    people = accounts.list_candidates(session, actor)
+def get_candidates(accounts: Accounts) -> CandidateList:
+    people = accounts.list_candidates()
     return CandidateList(items=[Candidate.model_validate(person) for person in people])
 
 
 @router.post("", status_code=201)
-def post_account(new: NewAccount, actor: CurrentActor, session: Database) -> AccountWithPassword:
-    account, password = accounts.create(session, actor, new.employee_id, new.email, new.role)
-    return AccountWithPassword(account=_out(actor, account), temporary_password=password)
+def post_account(new: NewAccount, accounts: Accounts) -> AccountWithPassword:
+    account, password = accounts.create(new.employee_id, new.email, new.role)
+    return AccountWithPassword(account=_out(accounts, account), temporary_password=password)
 
 
 @router.patch("/{account_id}")
-def patch_account(
-    account_id: UUID, change: AccountChange, actor: CurrentActor, session: Database
-) -> AccountOut:
-    account = accounts.change(session, actor, account_id, change.role, change.active)
-    return _out(actor, account)
+def patch_account(account_id: UUID, change: AccountChange, accounts: Accounts) -> AccountOut:
+    return _out(accounts, accounts.change(account_id, change.role, change.active))
 
 
 @router.post("/{account_id}/reset-password")
-def post_reset_password(
-    account_id: UUID, actor: CurrentActor, session: Database
-) -> AccountWithPassword:
-    account, password = accounts.reset_password(session, actor, account_id)
-    return AccountWithPassword(account=_out(actor, account), temporary_password=password)
+def post_reset_password(account_id: UUID, accounts: Accounts) -> AccountWithPassword:
+    account, password = accounts.reset_password(account_id)
+    return AccountWithPassword(account=_out(accounts, account), temporary_password=password)

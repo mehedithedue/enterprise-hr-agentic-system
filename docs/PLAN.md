@@ -16,25 +16,37 @@ AssistantEngine:  run()  resume()
 plain Python (Part A)    LangGraph (Part B)
    '------------+-------------'
                 |
-HR services: permissions, leave rules, audit (no AI)
+HR service classes: permissions, leave rules, audit (no AI)
                 |
 SQLite: HR data | chats | traces
 ```
 
 ## Part A: plain Python
 
+Steps 1 to 4 build a small HR app that works with no AI. From step 6 the assistant is added on top and calls the same service classes. Step 5 waits until after step 7, because only step 8 needs it.
+
+**Build order:** 1, 2, 3, 4, 6, 7, 5, 8, then 9 onwards.
+
 1. **Settle the rules.** *Check: BR-01 to BR-09 each have a planned test.*
 2. **Set up the project.** *Check: one command starts everything, another runs all tests.*
 3. **Sign-in, permissions and audit.** *Check: one employee can't read another's data.*
-4. **HR services, no AI.** *Check: allowed and denied cases pass for every role.*
-5. **Leave workflow, no AI.** *Check: submitting twice creates one request.*
-6. **Policy search.** Add policies with `make ingest` or the HR screen, each with chosen readers. *Check: known questions find the right section, a new file is found without a restart, and private policies stay private.*
+4. **The MVP: a basic HR app, no AI.** Contact details, balance, payroll, leave requests, approval, tickets and policies, each with a basic screen. *Check: Sara requests leave, Maya approves it and Sara sees the decision.* **Milestone: try every role before adding AI.**
+5. **Leave extras, no AI (after step 7).** Withdraw, change dates, HR override, messages, team leave and the audit screen. *Check: a rejected date change leaves approved leave as it was.*
+6. **Policy search, where AI starts.** Search by meaning, and add files with `make ingest` or the HR screen, each with chosen readers. *Check: known questions find the right section, a new file is found without a restart, and private policies stay private.*
 7. **First assistant.** *Check: journeys A and C work, and nobody can open another person's chat.*
 8. **Leave and tickets through chat.** *Check: journey B works, and no prompt can approve a request.* **First useful demo.**
-9. **MCP.** *Check: an MCP client is allowed and refused exactly like the app.*
+9. **MCP.** Payroll moves behind its own small read-only server. *Check: an MCP client is allowed and refused exactly like the app.*
 10. **Supervisor and specialists.** *Check: one request uses two specialists.*
 11. **Attack it.** *Check: zero leaks and zero false approvals.*
 12. **Measure and demo.** *Check: all 10 demo items pass, with known limits written down.*
+
+## Service classes
+
+- One class per area: `AccountService`, `ProfileService`, `LeaveService`, `PayrollService`, `TicketService` and `PolicyService`.
+- Each is created with the database session and the signed-in person: `LeaveService(session, actor)`. Methods never ask who the user is, so the model can't choose someone else.
+- Screens, assistant tools and the MCP server call the same methods. Rules live only there.
+- Checking and saving are separate methods, so the form and the chat's Confirm card use the same check.
+- Methods return data and clear reasons, never chat sentences. `services/` imports no AI library.
 
 ## Part B: LangChain and LangGraph
 

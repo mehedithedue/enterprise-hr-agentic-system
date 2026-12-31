@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import Base
 from app.models import Employee, Holiday, LeaveAllowance, LeaveRequest, LeaveStatus, LeaveType
-from app.seed import seed
+from app.seeders.company import seed
 
 
 def everything(session: Session) -> dict[str, list[tuple[object, ...]]]:

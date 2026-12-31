@@ -2,8 +2,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.demo_logins import DEMO_PASSWORD, set_up_demo_logins
 from app.models import Account
+from app.seeders.demo_logins import DEMO_PASSWORD, set_up_demo_logins
 from app.services import passwords
 from app.settings import BACKEND
 

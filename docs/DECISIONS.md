@@ -11,6 +11,7 @@ The course specification describes what the system should do and leaves the tech
 | Database | SQLite, moving to PostgreSQL or Supabase later | Nothing to install or host while learning | Decided |
 | Database code | SQLAlchemy and Alembic | The same models and migrations can target both databases | Decided |
 | Backend | Python 3.13, FastAPI | Typed, quick to test, and works well with streaming. `uv` installs the right Python. | Decided |
+| HR services | One class per area, created with the session and the signed-in person | Screens, assistant tools and the MCP server share the same rules, and no caller can name another user. See [PLAN.md](PLAN.md#service-classes) | Decided |
 | Assistant | Plain Python first, then LangChain and LangGraph | Shows what the framework does for us. See [ADR 0001](adr/0001-build-the-ai-layer-twice.md) | Decided |
 | Language model | OpenAI, called directly | Fewer layers while learning. The model name is a setting | Decided |
 | Adding policies | `make ingest` for files in a folder, or an HR upload screen. Both call the same service | Easy to add documents later, with no restart | Decided |

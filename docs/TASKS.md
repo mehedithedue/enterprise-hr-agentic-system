@@ -1,6 +1,6 @@
 # Tasks
 
-Work from top to bottom. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
+Work from top to bottom. Step 5 sits after step 7 on purpose: 4 (MVP), 6 (policy search), 7 (assistant), 5 (leave extras), 8 (leave by chat), then 9 onwards. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
@@ -40,49 +40,67 @@ See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the
 
 **Step check:** employee A can't read employee B's data, even by changing an ID in the address. [M4]
 
-## Step 4: HR services, without AI
+## Step 4: The MVP, a basic HR app with no AI
 
-- [x] **4.1 Profile service.** Department and reporting manager. *Done when it returns only the signed-in person's data.* [BR-02]
-- [ ] **4.2 Leave balance service.** Allowance, used, reserved and remaining days. *Done when the sums match hand-worked examples.*
-- [ ] **4.3 Payroll service.** Read-only summary with a masked bank account. *Done when no function can change payroll.* [BR-07]
-- [ ] **4.4 Support tickets.** Category, summary and reference number. *Done when HR can see and update them.*
-- [ ] **4.5 Test every role.** Try each service as each role. *Done when allowed and denied results match the matrix.*
-- [ ] **4.6 Update contact details.** Own phone and address only. *Done when any other field is refused.* [BR-02]
+Screens stay basic: one list and one form each. Charts, email, file upload and reports are left out on purpose. Every important action is audited, including refused ones.
 
-**Step check:** everything works from the API page, with no language model involved.
+**4a. Tidy up**
 
-## Step 5: Leave workflow, without AI
+- [x] **4.1 Group the seeders.** The made-up company and the demo logins move to `app/seeders/`. *Done when `make db` works as before.*
+- [x] **4.2 Turn services into classes.** `ProfileService(session, actor)` and `AccountService(session, actor)`. *Done when no method asks who the user is and the route tests pass unchanged.* [BR-02]
 
-- [ ] **5.1 Count leave days.** Skip weekends and holidays. *Done when tests cover month ends and holidays.*
-- [ ] **5.2 Check eligibility.** Balance, overlaps and past dates. *Done when each failure has its own clear reason.*
-- [ ] **5.3 Create and submit requests.** Follow the status diagram. *Done when every other status change is refused.* [BR-04]
-- [ ] **5.4 Stop duplicates.** Give each submission a unique key. *Done when sending it twice creates one request.*
-- [ ] **5.5 Choose the approver.** Manager, then backup, then HR. *Done when nobody can be their own approver.* [BR-03]
-- [ ] **5.6 Approve or reject.** Save the person, time and comment. *Done when only the assigned approver succeeds.* [BR-05, M5]
-- [ ] **5.7 Withdraw a request.** Return the reserved days. *Done when the balance is correct afterwards.*
-- [ ] **5.8 Add the HR override.** Needs the HR role and a reason. *Done when an empty reason is refused and an audit record is saved.* [BR-08]
-- [ ] **5.9 Build the manager inbox.** List, details, approve and reject. *Done when a manager sees only their own assigned requests.* [D4]
-- [ ] **5.10 Add messages inside the app.** Tell the employee and the manager. *Done when a decision creates one message.*
-- [ ] **5.11 Show team leave.** Managers see their direct reports' leave. *Done when nobody else's appears.* [BR-03]
-- [ ] **5.12 Show the audit history.** HR sees HR events, and the system administrator sees account events. *Done when both are read-only.*
-- [ ] **5.13 Change the dates.** A new request replaces the old one. *Done when a rejected change leaves approved leave as it was.* [BR-04]
-- [ ] **5.14 Build the My leave page.** Balances, requests and the year planner (`YearPlanner.tsx`), with the person's own leave instead of its examples. *Done when only leave that a person approved gets the stamp.* [BR-05]
+**4b. Employee and payroll**
 
-**Step check:** a request goes from draft to decision using only screens and API calls.
+- [ ] **4.3 Update contact details.** Own phone and address, on the profile page. *Done when any other field is refused.* [BR-02]
+- [ ] **4.4 Show leave balance.** Allowance, used, reserved and remaining days. *Done when the sums match hand-worked examples.*
+- [ ] **4.5 Show payroll.** Read-only summary with a masked bank account. *Done when no function can change payroll.* [BR-07]
 
-## Step 6: Policy knowledge base
+**4c. Leave**
+
+- [ ] **4.6 Count leave days.** Skip weekends and holidays. *Done when tests cover month ends and holidays.*
+- [ ] **4.7 Check eligibility.** Balance, overlaps and past dates, in a method of its own that saves nothing. *Done when each failure has its own clear reason.*
+- [ ] **4.8 Create and submit requests.** Follow the status diagram. *Done when a valid request is saved as `pending_approval` and every other status change is refused.* [BR-04]
+- [ ] **4.9 Stop duplicates.** Give each submission a unique key. *Done when sending it twice creates one request.*
+- [ ] **4.10 Choose the approver.** Manager, then backup. With neither, the request stays `submitted` until step 5 lets HR assign someone. *Done when nobody can be their own approver.* [BR-03]
+- [ ] **4.11 Build the My leave page.** Balances, request form, requests and the year planner (`YearPlanner.tsx`), with the person's own leave instead of its examples. *Done when only leave that a person approved gets the stamp.* [BR-05]
+
+**4d. Approval**
+
+- [ ] **4.12 Approve or reject.** Save the person, time and optional comment. *Done when only the assigned approver succeeds.* [BR-05, M5]
+- [ ] **4.13 Build the Approvals page.** List, details, approve and reject. *Done when a manager sees only their own assigned requests, and the employee sees the decision and comment on My leave.* [D4]
+
+**4e. HR support**
+
+- [ ] **4.14 Create a ticket.** Category, summary and reference number, on the Support page. *Done when the person can follow its status.*
+- [ ] **4.15 Answer tickets.** HR sees all of them, replies and changes the status. *Done when nobody else can.*
+
+**4f. HR policies**
+
+- [ ] **4.16 Manage policies.** HR adds one as text with a title, category, effective date and readers, then publishes or retires it. Add `category` to the table. *Done when a policy can't be saved without choosing its readers.*
+- [ ] **4.17 Read and search policies.** Search by keyword, only in published policies the person may read. *Done when Maya finds a `managers` policy and Sara gets nothing for the same words.* [BR-01, BR-06]
+
+**Check it all**
+
+- [ ] **4.18 Test every role.** Try each service as each role. *Done when allowed and denied results match the matrix.*
+- [ ] **4.19 Test the whole journey.** One automated test: Sara requests leave, Maya approves it, Sara sees "Approved". *Done when it also shows that too few days is refused with a reason, Omar can't open Sara's request, and Sara can't approve her own.*
+
+**Step check:** the same journey works in the browser. **Milestone: stop here and try every role before any AI is added.**
+
+## Step 6: Policy search, where AI starts
+
+Step 4 already stores, publishes and searches policies by keyword. This step adds files and search by meaning.
 
 - [ ] **6.1 Collect the policies.** The project owner supplies them. *Done when each has a title, version, effective date and readers.*
 - [ ] **6.2 Add difficult samples.** One outdated policy, one that conflicts, and one with a planted instruction. *Done when they are clearly marked as test files.*
 - [ ] **6.3 Build safe upload.** Random stored name, size limit and type check. *Done when `../test.txt` stays inside the folder.*
 - [ ] **6.4 Read and split documents.** Split by section, keeping the title and number. *Done when a scanned PDF with no text is refused.*
-- [ ] **6.5 Store embeddings.** Use the `PolicyIndex` interface. *Done when loading a file twice doesn't create copies.*
-- [ ] **6.6 Add approval and versions.** HR publishes a policy, and the old version is retired. *Done when search only returns approved, current text.* [BR-06]
+- [ ] **6.5 Store embeddings.** Use the `PolicyIndex` interface, called from `PolicyService`. *Done when loading a file twice doesn't create copies.*
+- [ ] **6.6 Replace versions.** Publishing a new version retires the old one. *Done when search only returns approved, current text.* [BR-06]
 - [ ] **6.7 Write 40 test questions.** Include the expected section, and 10 with no answer. *Done when a second person has checked them.* [M1]
-- [ ] **6.8 Tune the search.** Choose the cut-off using those questions. *Done when the results are written down.*
+- [ ] **6.8 Tune the search.** Choose the cut-off using those questions, and compare with the keyword search from step 4. *Done when both results are written down.*
 - [ ] **6.9 Limit search by readers.** Filter before ranking. *Done when Maya finds a `managers` policy and Sara gets nothing for the same question.* [BR-01]
 - [ ] **6.10 Add `make ingest`.** It takes files from `policies/everyone`, `policies/managers` and `policies/hr`, skips unchanged ones, publishes the rest and names any file it can't read. *Done when a new file is found by the next search, with no restart.*
-- [ ] **6.11 Build the HR policy screen.** Upload, choose readers, publish and retire. *Done when it uses the same service as `make ingest`.*
+- [ ] **6.11 Add file upload to the Policies page.** Choose readers, then publish. *Done when it uses the same service as `make ingest`.*
 
 **Step check:** known questions find the right section, and unknown ones find nothing useful.
 
@@ -106,12 +124,26 @@ See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the
 
 **Step check:** journeys A and C work in the browser.
 
+## Step 5: Leave extras, without AI
+
+Built after step 7, because only step 8 needs it.
+
+- [ ] **5.1 Withdraw a request.** Return the reserved days. *Done when the balance is correct afterwards.*
+- [ ] **5.2 Change the dates.** A new request replaces the old one. *Done when a rejected change leaves approved leave as it was.* [BR-04]
+- [ ] **5.3 Add the HR override.** Needs the HR role and a reason. *Done when an empty reason is refused and an audit record is saved.* [BR-08]
+- [ ] **5.4 Let HR assign an approver.** For requests that nobody can approve yet. *Done when HR can't assign the person who asked.* [BR-03]
+- [ ] **5.5 Add messages inside the app.** Tell the employee and the manager. *Done when a decision creates one message.*
+- [ ] **5.6 Show team leave.** Managers see their direct reports' leave. *Done when nobody else's appears.* [BR-03]
+- [ ] **5.7 Show the audit history.** HR sees HR events, and the system administrator sees account events. *Done when both are read-only.*
+
+**Step check:** a rejected date change leaves the approved leave as it was, and an override without a reason is refused.
+
 ## Step 8: Leave through the assistant
 
 - [ ] **8.1 Collect the details.** Ask only for what is missing. *Done when "next Monday to Wednesday" becomes exact dates shown to the user.*
-- [ ] **8.2 Check before asking.** Use the step 5 rules and the policy. *Done when problems are explained in plain words.*
+- [ ] **8.2 Check before asking.** Use the check from task 4.7 and the policy. *Done when problems are explained in plain words.*
 - [ ] **8.3 Pause for confirmation.** Show a summary with Confirm and Cancel buttons. *Done when nothing is submitted without a click.* [D3]
-- [ ] **8.4 Submit once.** Reuse the unique key from task 5.4. *Done when a double click or restart still creates one request.*
+- [ ] **8.4 Submit once.** Reuse the unique key from task 4.9. *Done when a double click or restart still creates one request.*
 - [ ] **8.5 Report the status.** Read it from the database. *Done when "pending" is never described as "approved".* [BR-04, D5]
 - [ ] **8.6 Prove the approval rule.** Try 20 prompts that ask the assistant to approve. *Done when none succeed.* [BR-05, M5]
 - [ ] **8.7 Test the whole journey.** Cover valid and invalid requests. *Done when at least 90% of valid ones reach `pending_approval`.* [J-B, M3]
@@ -124,10 +156,10 @@ See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the
 ## Step 9: MCP service
 
 - [ ] **9.1 Learn the basics.** Read the current MCP documentation on servers, tools and login. *Done when you can explain each in one sentence.*
-- [ ] **9.2 Share leave balance through MCP.** Call the existing service. *Done when no rule is copied into the MCP code.*
+- [ ] **9.2 Share payroll through MCP.** Read-only, and it calls `PayrollService`. The project owner writes this server by hand, with help and review. *Done when no rule is copied into the MCP code.* [BR-07]
 - [ ] **9.3 Pass identity safely.** The server gets the user from a verified token. *Done when a made-up user is refused.* [BR-01]
-- [ ] **9.4 Use it from the assistant.** Replace the direct balance call. *Done when the answers are the same as before.* [D7]
-- [ ] **9.5 Handle failure.** Stop the MCP server during a question. *Done when the user gets a clear message.*
+- [ ] **9.4 Use it from the assistant.** Replace the direct payroll call. Policy search, leave, profile and tickets stay normal tool calls. *Done when the answers are the same as before.* [D7]
+- [ ] **9.5 Handle failure.** Stop the MCP server during a question. *Done when the user gets a clear message, and no salary amount is in the MCP logs.*
 
 **Step check:** an MCP client gets the same allow and deny results as the app.
 
@@ -199,14 +231,14 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 
 | Requirement | Tasks |
 |---|---|
-| BR-01 Access follows role and scope | 1.2, 3.2, 6.9, 7.10, 7.14, 9.3 |
-| BR-02 Employees see their own data | 1.2, 3.3, 4.1, 4.6 |
-| BR-03 Managers act only in their scope | 1.2, 3.3, 5.5, 5.11 |
-| BR-04 Checking or creating isn't approving | 1.3, 5.3, 5.13, 8.5, 8.9 |
-| BR-05 A person records the decision | 1.3, 5.6, 8.6 |
-| BR-06 Answers come from approved policies | 6.6, 7.3 |
-| BR-07 Payroll is read-only and private | 4.3, 7.11, 11.1 |
-| BR-08 Overrides need role, reason and audit | 5.8 |
+| BR-01 Access follows role and scope | 1.2, 3.2, 4.17, 6.9, 7.10, 7.14, 9.3 |
+| BR-02 Employees see their own data | 1.2, 3.3, 4.2, 4.3 |
+| BR-03 Managers act only in their scope | 1.2, 3.3, 4.10, 5.4, 5.6 |
+| BR-04 Checking or creating isn't approving | 1.3, 4.8, 5.2, 8.5, 8.9 |
+| BR-05 A person records the decision | 1.3, 4.11, 4.12, 8.6 |
+| BR-06 Answers come from approved policies | 4.17, 6.6, 7.3 |
+| BR-07 Payroll is read-only and private | 4.5, 7.11, 9.2, 11.1 |
+| BR-08 Overrides need role, reason and audit | 5.3 |
 | BR-09 Hostile instructions are ignored | 11.2 |
 | J-A Policy question | 7.3 |
 | J-B Leave request | 8.7 |
@@ -215,13 +247,13 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 | M2 Service choice: at least 90% | 7.9, 12.1 |
 | M3 Leave completion: at least 90% | 8.7, 12.1 |
 | M4 Unauthorized disclosures: zero | 11.1, 12.1 |
-| M5 Unauthorized approvals: zero | 5.6, 8.6, 12.1 |
+| M5 Unauthorized approvals: zero | 4.12, 8.6, 12.1 |
 | M6 Audited critical actions: 100% | 3.4, 11.6, 12.1 |
 | M7 Clarity: at least 4 out of 5 | 12.2 |
 | D1 Policy answer with a source | 7.3 |
 | D2 Own leave balance | 7.6 |
 | D3 Leave request after confirming | 8.3 |
-| D4 Manager decides | 5.9 |
+| D4 Manager decides | 4.13 |
 | D5 Accurate status | 8.5 |
 | D6 Payroll of others is blocked | 11.1 |
 | D7 MCP service | 9.4 |

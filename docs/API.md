@@ -165,7 +165,9 @@ There is no route for another person's payroll, and no route that changes payrol
 
 `category` is `policy`, `leave`, `payroll` or `other`. `status` is `open`, `in_progress` or `resolved`.
 
-## Leave requests (step 5)
+## Leave requests (step 4, extras in step 5)
+
+Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
 
 | Route | Sends | Returns |
 |---|---|---|
@@ -229,7 +231,7 @@ The check route returns every problem at once, so the person can fix them togeth
 
 An audit record has `at`, `actor`, `action`, `record_type`, `record_id`, `result` (`allowed`, `denied` or `failed`) and `reason`. No route changes or deletes one.
 
-## Policies (step 6)
+## Policies (step 4, files and search by meaning in step 6)
 
 | Route | Sends | Returns |
 |---|---|---|

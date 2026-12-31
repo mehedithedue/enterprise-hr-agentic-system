@@ -10,7 +10,6 @@ from uuid import UUID, uuid5
 from sqlalchemy.orm import Session
 
 from app.database import Base, make_engine, migrate
-from app.demo_logins import set_up_demo_logins
 from app.models import (
     Department,
     Employee,
@@ -24,6 +23,7 @@ from app.models import (
     TicketCategory,
     TicketStatus,
 )
+from app.seeders.demo_logins import set_up_demo_logins
 from app.settings import load_settings
 
 NAMESPACE = UUID("6f1d3c1e-6a0b-4f0e-9a55-3f1f6f2b7c10")

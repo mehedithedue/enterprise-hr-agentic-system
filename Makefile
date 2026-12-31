@@ -6,7 +6,7 @@ install:
 
 # Creates or updates the database, the made-up company and the demo logins. Safe to run again.
 db:
-	cd backend && uv run python -m app.seed
+	cd backend && uv run python -m app.seeders.company
 
 # Updates the database, then starts both parts. Press Ctrl+C to stop them.
 dev: db

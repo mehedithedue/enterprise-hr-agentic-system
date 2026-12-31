@@ -1,7 +1,7 @@
 import type { Role } from "../../api/types";
 import { roleName } from "../../components/roles";
 
-// The same made-up accounts as backend/app/demo_logins.py. A backend test compares them.
+// The same made-up accounts as backend/app/seeders/demo_logins.py. A backend test compares them.
 const DEMO_PASSWORD = "hr-demo-2026";
 const DEMO_LOGINS: { email: string; role: Role }[] = [
   { email: "sara@example.com", role: "employee" },
