@@ -1,6 +1,14 @@
 import { vi } from "vitest";
 
-import type { Account, LeaveRequest, Me, Payroll, Profile, YearBalance } from "../api/types";
+import type {
+  Account,
+  LeaveRequest,
+  Me,
+  Payroll,
+  Profile,
+  Ticket,
+  YearBalance,
+} from "../api/types";
 
 export interface Call {
   route: string;
@@ -44,7 +52,13 @@ export const sara: Me = {
   email: "sara@example.com",
   role: "employee",
   must_change_password: false,
-  permissions: ["profile.read", "profile.update_contact", "leave_balance.read", "payroll.read"],
+  permissions: [
+    "profile.read",
+    "profile.update_contact",
+    "leave_balance.read",
+    "payroll.read",
+    "ticket.create",
+  ],
 };
 
 export const maya: Me = {
@@ -54,6 +68,15 @@ export const maya: Me = {
   role: "manager",
   must_change_password: false,
   permissions: ["profile.read", "leave_balance.read", "leave_request.decide"],
+};
+
+export const hana: Me = {
+  id: "hana",
+  name: "Hana Sato",
+  email: "hana@example.com",
+  role: "hr_admin",
+  must_change_password: false,
+  permissions: ["profile.read", "ticket.create", "ticket.update"],
 };
 
 export const alex: Me = {
@@ -162,4 +185,15 @@ export const saraPayroll: Payroll = {
   currency: "CAD",
   pay_date: "2026-12-31",
   bank_account_last4: "4822",
+};
+
+export const saraTicket: Ticket = {
+  id: "ticket",
+  reference: "HR-2026-0003",
+  requester: { id: "sara", name: "Sara Khan" },
+  category: "payroll",
+  summary: "My December summary is missing.",
+  status: "open",
+  reply: null,
+  created_at: "2026-12-30T14:05:00Z",
 };

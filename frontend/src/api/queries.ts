@@ -21,6 +21,9 @@ import type {
   Payroll,
   Profile,
   Role,
+  Ticket,
+  TicketCategory,
+  TicketStatus,
   YearBalance,
 } from "./types";
 
@@ -29,6 +32,7 @@ const PROFILE = ["profile"];
 const ACCOUNTS = ["accounts"];
 const LEAVE_BALANCE = ["leave-balance"];
 const LEAVE_REQUESTS = ["leave-requests"];
+const TICKETS = ["tickets"];
 
 export function createQueryClient(): QueryClient {
   // A session can end at any time. Whichever request notices first brings back the sign-in page.
@@ -183,6 +187,29 @@ export function useRequestLeave() {
 
 export function useMyPayroll() {
   return useQuery({ queryKey: ["payroll"], queryFn: () => api<Payroll>("/me/payroll") });
+}
+
+/** Your own, or everyone's for HR. The server decides which. */
+export function useTickets() {
+  return useQuery({ queryKey: TICKETS, queryFn: () => api<List<Ticket>>("/tickets") });
+}
+
+export function useCreateTicket() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ticket: { category: TicketCategory; summary: string }) =>
+      api<Ticket>("/tickets", { method: "POST", body: ticket }),
+    onSuccess: () => client.invalidateQueries({ queryKey: TICKETS }),
+  });
+}
+
+export function useAnswerTicket(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: { status: TicketStatus; reply: string }) =>
+      api<Ticket>(`/tickets/${id}`, { method: "PATCH", body: answer }),
+    onSuccess: () => client.invalidateQueries({ queryKey: TICKETS }),
+  });
 }
 
 export function useAccounts() {

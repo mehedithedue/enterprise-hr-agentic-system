@@ -1,7 +1,8 @@
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
-const control =
-  "h-11 w-full rounded-lg bg-card px-3 text-base text-ink shadow-control transition-shadow duration-150 aria-invalid:shadow-invalid";
+const box =
+  "w-full rounded-lg bg-card px-3 text-base text-ink shadow-control transition-shadow duration-150 aria-invalid:shadow-invalid";
+const control = `h-11 ${box}`;
 
 interface Shared {
   label: string;
@@ -45,6 +46,14 @@ export function TextField({ label, hint, error, ...input }: Shared & ComponentPr
   return (
     <Labelled label={label} hint={hint} error={error}>
       {(ids) => <input {...ids} {...input} className={control} />}
+    </Labelled>
+  );
+}
+
+export function TextAreaField({ label, hint, error, ...area }: Shared & ComponentProps<"textarea">) {
+  return (
+    <Labelled label={label} hint={hint} error={error}>
+      {(ids) => <textarea rows={5} {...ids} {...area} className={`${box} py-2`} />}
     </Labelled>
   );
 }

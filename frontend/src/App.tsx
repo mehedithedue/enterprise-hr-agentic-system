@@ -12,6 +12,7 @@ import { ApprovalsPage } from "./features/leave/ApprovalsPage";
 import { LeavePage } from "./features/leave/LeavePage";
 import { PayrollPage } from "./features/payroll/PayrollPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { SupportPage } from "./features/support/SupportPage";
 
 function NotFoundPage() {
   return (
@@ -46,6 +47,7 @@ function Screens() {
         <Route path="/leave" element={<LeavePage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
+        <Route path="/support" element={<SupportPage me={me} />} />
         <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/password" element={<ChangePasswordPage />} />
         <Route path="*" element={<NotFoundPage />} />

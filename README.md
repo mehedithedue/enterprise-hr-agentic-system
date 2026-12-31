@@ -2,7 +2,7 @@
 
 An HR assistant that answers policy questions with sources, looks up your own records, and prepares leave requests. **People keep every decision:** the assistant has no way to approve anything.
 
-> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, ask for leave, approve or reject it as the approver, and manage accounts as the system administrator. Permissions and the audit history work underneath. There is no assistant yet.
+> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, ask for leave, approve or reject it as the approver, send HR a ticket, and manage accounts as the system administrator. Permissions and the audit history work underneath. There is no assistant yet.
 
 This is a learning project with made-up data only. Don't use it with real employee information.
 
@@ -28,10 +28,10 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 
 | Email | Role | Sees |
 |---|---|---|
-| `sara@example.com` | Employee | Own profile, leave and payroll |
+| `sara@example.com` | Employee | Own profile, leave, payroll and tickets |
 | `omar@example.com` | Employee | The same for their own records |
 | `maya@example.com` | Manager | The same for their own records, and leave to approve |
-| `hana@example.com` | HR administrator | The same for their own records, and leave to approve |
+| `hana@example.com` | HR administrator | The same for their own records, leave to approve, and everyone's tickets |
 | `alex@example.com` | System administrator | The same for their own records, and accounts |
 
 The password is public because the people are made up, so don't put this app on the internet with these accounts. If you change one of these passwords, `make db` or `make dev` puts it back.

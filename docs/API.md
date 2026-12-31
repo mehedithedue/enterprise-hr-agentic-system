@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts, employee information except `GET /api/team`, and leave requests from asking to a decision. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information except `GET /api/team`, support tickets, and leave requests from asking to a decision. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -158,6 +158,7 @@ There is no route for another person's payroll, and no route that changes payrol
 {
   "id": "5d1e...",
   "reference": "HR-2026-0042",
+  "requester": { "id": "0b6f...", "name": "Sara Khan" },
   "category": "payroll",
   "summary": "My December summary is missing.",
   "status": "open",
@@ -166,7 +167,7 @@ There is no route for another person's payroll, and no route that changes payrol
 }
 ```
 
-`category` is `policy`, `leave`, `payroll` or `other`. `status` is `open`, `in_progress` or `resolved`.
+`category` is `policy`, `leave`, `payroll` or `other`. `status` is `open`, `in_progress` or `resolved`. Numbers start again each year. The list is newest first. The audit history saves which fields changed, never what people wrote.
 
 ## Leave requests (step 4, extras in step 5)
 

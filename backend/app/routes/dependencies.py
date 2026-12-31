@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Cookie, Depends, Request
 from pydantic import BaseModel, ConfigDict
@@ -20,6 +21,11 @@ class Input(BaseModel):
 
 class Output(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+class PersonOut(Output):
+    id: UUID
+    name: str
 
 
 def database(request: Request) -> Iterator[Session]:

@@ -105,6 +105,20 @@ export interface LeaveRequest extends LeaveDates {
   submitted_at: string | null;
 }
 
+export type TicketCategory = "policy" | "leave" | "payroll" | "other";
+export type TicketStatus = "open" | "in_progress" | "resolved";
+
+export interface Ticket {
+  id: string;
+  reference: string;
+  requester: Person;
+  category: TicketCategory;
+  summary: string;
+  status: TicketStatus;
+  reply: string | null;
+  created_at: string;
+}
+
 export interface Payroll {
   period: string;
   gross_cents: number;

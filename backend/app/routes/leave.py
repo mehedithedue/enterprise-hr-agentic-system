@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from pydantic import Field
 
 from app.models import LeaveRequest, LeaveStatus, LeaveType
-from app.routes.dependencies import CurrentActor, Database, Input, Output
+from app.routes.dependencies import CurrentActor, Database, Input, Output, PersonOut
 from app.services.leave import LeaveService
 
 router = APIRouter(prefix="/api", tags=["Leave"])
@@ -61,11 +61,6 @@ class LeaveCheckOut(Output):
     working_days: int
     allowed: bool
     problems: list[ProblemOut]
-
-
-class PersonOut(Output):
-    id: UUID
-    name: str
 
 
 class LeaveDecisionOut(Output):

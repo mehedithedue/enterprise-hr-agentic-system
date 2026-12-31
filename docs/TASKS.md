@@ -71,8 +71,8 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **4e. HR support**
 
-- [ ] **4.14 Create a ticket.** Category, summary and reference number, on the Support page. *Done when the person can follow its status.*
-- [ ] **4.15 Answer tickets.** HR sees all of them, replies and changes the status. *Done when nobody else can.*
+- [x] **4.14 Create a ticket.** Category, summary and reference number, on the Support page. *Done when the person can follow its status.*
+- [x] **4.15 Answer tickets.** HR sees all of them, replies and changes the status. *Done when nobody else can.*
 
 **4f. HR policies**
 

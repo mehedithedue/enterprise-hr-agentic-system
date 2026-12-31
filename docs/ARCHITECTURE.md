@@ -6,12 +6,13 @@ It is compared with the code and updated with every part we build.
 
 | Works now | Not built yet |
 |---|---|
-| Sign in, sign out, change password | Tickets (step 4e) and policies (4f) |
+| Sign in, sign out, change password | Policies (step 4f) |
 | Accounts screen for the system administrator | Policy search by meaning (6) and the assistant (7) |
 | Own profile, and changing own phone and address | Withdrawing leave or changing its dates (5) |
 | Own leave balance, latest payroll and year planner | A screen to read the audit history (5) |
 | Asking for leave, and following its status | |
 | Approving or rejecting leave | |
+| Support tickets, and HR's replies | |
 | Permissions and audit history behind all of it | |
 
 There is **no AI in the app yet**.
@@ -219,6 +220,14 @@ The org chart is in the database, not in the code. In `employees`, `manager_id` 
 
 The approver is saved on each request when it is sent, so a later change of manager doesn't move it. No screen changes the org chart. It comes from the made-up company in `backend/app/seeders/company.py`.
 
+## Support tickets
+
+A ticket is a question for HR with a number, such as `HR-2026-0003`. The person sees its status and HR's reply on the Support page. HR sees everyone's tickets on the same page and can answer them. Managers can't see their direct reports' tickets.
+
+**Why the assistant needs this:** when it isn't sure of an answer, it will offer a ticket instead of guessing.
+
+**Two tickets at the same moment** can't get the same number: the second one waits until the first is saved, then counts again.
+
 ## Payroll
 
 `PayrollService` has one method, `get_own_summary()`. It takes no employee ID, so nobody, including HR, can ask for another person's payroll. No route changes payroll. Money is stored in whole cents, and only the last four digits of the bank account are stored.
@@ -231,7 +240,7 @@ Each record says who, which action, which record, the result, a short reason and
 |---|---|
 | Sign-ins, successful or refused, and sign-outs | Reading something you may read |
 | Every refusal by `authorize()` | A request with invalid input |
-| Every change to contact details, accounts, passwords and leave requests | A sign-in stopped by the "too many tries" limit |
+| Every change to contact details, accounts, passwords, leave requests and tickets | A sign-in stopped by the "too many tries" limit |
 
 The code can only add records. The model refuses normal updates and deletes.
 
@@ -248,7 +257,7 @@ The code can only add records. The model refuses normal updates and deletes.
 | `holidays` | Public holidays | Counting working days, the year planner |
 | `payroll_summaries` | One row for each person and month | Payroll |
 | `audit_records` | The audit history | Written by services. No screen yet |
-| `tickets` | Questions for HR | Nothing yet (4e) |
+| `tickets` | Questions for HR, their status and the reply | Support |
 | `policies` | Policy title, version, readers and status | Nothing yet (4f) |
 | `policy_sections` | The text of each policy | Nothing yet (4f) |
 
@@ -283,7 +292,7 @@ How they connect:
 
 - **`frontend/src/api/client.ts`** sends requests and turns every error into one shape.
 - **`frontend/src/api/queries.ts`** has one hook for each read or change, using TanStack Query. It remembers answers, so moving between pages is quick.
-- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll and accounts.
+- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, support and accounts.
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 
@@ -308,13 +317,17 @@ How they connect:
 | `GET /api/leave-requests/{request_id}` | `LeaveService.get()` | The person, their manager, the approver, HR |
 | `POST /api/leave-requests/{request_id}/decision` | `LeaveService.decide()` | The named approver, never the requester |
 | `GET /api/me/payroll` | `PayrollService.get_own_summary()` | Everyone, for themselves |
+| `POST /api/tickets` | `TicketService.create()` | Everyone, for themselves |
+| `GET /api/tickets` | `TicketService.list_all()` | Everyone sees their own. HR sees all |
+| `GET /api/tickets/{ticket_id}` | `TicketService.get()` | The person who asked, HR |
+| `PATCH /api/tickets/{ticket_id}` | `TicketService.update()` | HR |
 | `GET /api/accounts` | `AccountService.list_accounts()` | System administrator |
 | `GET /api/accounts/candidates` | `AccountService.list_candidates()` | System administrator |
 | `POST /api/accounts` | `AccountService.create()` | System administrator |
 | `PATCH /api/accounts/{account_id}` | `AccountService.change()` | System administrator, never their own |
 | `POST /api/accounts/{account_id}/reset-password` | `AccountService.reset_password()` | System administrator, never their own |
 
-The two `/api/employees/...` routes and reading one leave request by its ID work, but no screen uses them yet. [API.md](API.md) has the fields and errors. While the app runs, `http://localhost:8000/docs` lets you browse the same routes.
+The two `/api/employees/...` routes and reading one leave request or ticket by its ID work, but no screen uses them yet. [API.md](API.md) has the fields and errors. While the app runs, `http://localhost:8000/docs` lets you browse the same routes.
 
 ## Starting and testing
 

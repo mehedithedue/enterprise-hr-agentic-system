@@ -2,6 +2,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   KeyRound,
+  LifeBuoy,
   LogOut,
   Menu,
   UserRound,
@@ -88,6 +89,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <MenuLink to="/payroll">
               <WalletCards {...icon} />
               Payroll
+            </MenuLink>
+          )}
+          {me.permissions.includes("ticket.create") && (
+            <MenuLink to="/support">
+              <LifeBuoy {...icon} />
+              Support
             </MenuLink>
           )}
           {me.permissions.includes("account.manage") && (
