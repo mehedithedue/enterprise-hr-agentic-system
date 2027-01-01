@@ -8,7 +8,16 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ai.agent.answering import SORRY, AnsweringModel
-from app.ai.agent.engine import Failed, Part, Step, Text, TicketOffer
+from app.ai.agent.engine import (
+    Failed,
+    Part,
+    Problem,
+    Step,
+    Text,
+    TicketOffer,
+    Understanding,
+    Writing,
+)
 from app.ai.agent.policy_answers import NOT_FOUND
 from app.ai.agent.python_engine import UNRELATED, PythonEngine, Service, Understood
 from app.ai.rag.embedding.index import PolicyIndex
@@ -26,6 +35,10 @@ def model_that_chooses(service: Service) -> FakeLanguageModel:
     return FakeLanguageModel("fake:model", "Hello, ", "how can I help?", form=form)
 
 
+def said(parts: list[Part]) -> list[Part]:
+    return [part for part in parts if not isinstance(part, Step)]
+
+
 @pytest.fixture
 def run(session: Session, actor: Callable[[str], Actor], index: PolicyIndex) -> Run:
     def as_sara(model: FakeLanguageModel, text: str = "Hi!") -> list[Part]:
@@ -38,11 +51,30 @@ def run(session: Session, actor: Callable[[str], Actor], index: PolicyIndex) -> 
 def test_small_talk_is_answered_by_the_model_in_pieces(run: Run):
     model = model_that_chooses(Service.NONE)
 
-    assert run(model) == [Text("Hello, "), Text("how can I help?")]
+    assert said(run(model)) == [Text("Hello, "), Text("how can I help?")]
 
     [messages] = model.asked_to_write
     assert [message.role for message in messages] == ["system", "user"]
     assert messages[-1].text == "Hi!"
+
+
+def test_each_model_call_is_a_step_with_the_model_that_did_it(run: Run):
+    steps = [part for part in run(model_that_chooses(Service.NONE)) if isinstance(part, Step)]
+
+    assert [(step.status, step.facts) for step in steps] == [
+        ("running", Understanding()),
+        ("done", Understanding("model", "none")),
+        ("running", Writing()),
+        ("done", Writing("model", answered=True)),
+    ]
+    assert steps[0].id == steps[1].id != steps[2].id == steps[3].id
+    assert steps[1].duration_ms is not None and steps[3].duration_ms is not None
+
+
+def test_a_fixed_sentence_is_not_shown_as_written_by_a_model(run: Run):
+    parts = run(model_that_chooses(Service.UNRELATED), "Will it rain?")
+
+    assert {part.facts.tool for part in parts if isinstance(part, Step)} == {"understand_request"}
 
 
 @pytest.mark.parametrize(
@@ -57,7 +89,7 @@ def test_a_service_that_is_not_connected_points_to_its_page(run: Run, service: S
     """Without the facts, a model would make them up. So it isn't even asked."""
     model = model_that_chooses(service)
 
-    [answer] = run(model, "How many days can I carry over?")
+    [answer] = said(run(model, "How many days can I carry over?"))
 
     assert isinstance(answer, Text)
     assert page in answer.text
@@ -65,7 +97,7 @@ def test_a_service_that_is_not_connected_points_to_its_page(run: Run, service: S
 
 
 def test_a_policy_question_searches_the_policies(run: Run):
-    searching, found, answer, offer = run(
+    _, _, searching, found, answer, offer = run(
         model_that_chooses(Service.POLICIES), "Can I carry over leave?"
     )
 
@@ -78,7 +110,7 @@ def test_a_question_that_is_not_about_the_company_gets_a_polite_no(run: Run):
     """Without a ticket, because HR can't help with the weather either."""
     model = model_that_chooses(Service.UNRELATED)
 
-    assert run(model, "What will the weather be like?") == [Text(UNRELATED)]
+    assert said(run(model, "What will the weather be like?")) == [Text(UNRELATED)]
     assert model.asked_to_write == []
 
 
@@ -97,5 +129,10 @@ def test_it_is_polite_when_the_request_cannot_be_understood(run: Run):
     model = model_that_chooses(Service.NONE)
     model.broken = True
 
-    assert run(model) == [Failed(SORRY)]
+    started, failed, end = run(model)
+
+    assert isinstance(started, Step) and isinstance(failed, Step)
+    assert (failed.id, failed.status) == (started.id, "failed")
+    assert failed.problem == Problem("unavailable")
+    assert end == Failed(SORRY)
     assert model.asked_to_write == []

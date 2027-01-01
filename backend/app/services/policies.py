@@ -42,6 +42,7 @@ class PolicyHit:
 class PolicySearch:
     hits: list[PolicyHit]
     limited: bool = False  # Search by meaning was down, so something may be missing
+    embedding_model: str | None = None  # None when search by meaning wasn't used
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class SectionText:
 class Evidence:
     sections: list[SectionText]
     limited: bool
+    embedding_model: str | None
 
 
 def can_open(actor: Actor, policy: Policy) -> bool:
@@ -120,7 +122,8 @@ class PolicyService:
         candidates = self._candidates()
         self._session.commit()  # Nothing stays open in the database while we wait for the model.
         found = hybrid_search(question, candidates, self._index, mode, MAX_RESULTS)
-        return PolicySearch(self._still_allowed(found.hits), found.limited)
+        hits = self._still_allowed(found.hits)
+        return PolicySearch(hits, found.limited, found.embedding_model)
 
     def find_evidence(self, question: str) -> Evidence:
         """The same search, for the assistant. No transaction is open afterwards."""
@@ -139,7 +142,7 @@ class PolicyService:
             for hit in found.hits
         ]
         self._session.commit()
-        return Evidence(sections, found.limited)
+        return Evidence(sections, found.limited, found.embedding_model)
 
     def _candidates(self) -> list[Candidate]:
         policies = self._session.scalars(

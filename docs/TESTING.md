@@ -85,6 +85,7 @@ Sign in as Sara and choose **Ask the assistant**. Each question costs a little, 
 
 Also check:
 
+- **Steps:** in a window at least 1280 wide, a panel opens by itself. It shows three steps for a policy question, each with its tool, model and time. In a smaller window, click "3 steps, 1 source" under the answer.
 - **Stop** during an answer: the text stays and says "Stopped". Refresh the page, and it still does.
 - **Ask HR** opens a new ticket. Nothing is sent until you press Send to HR.
 - **Another person:** copy the address of Sara's chat and open it as Omar. They see "We couldn't find that."

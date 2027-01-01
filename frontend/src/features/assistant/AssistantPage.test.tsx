@@ -101,7 +101,7 @@ test("an empty chat says what it can do and saves nothing yet", async () => {
   const { calls } = open();
 
   expect(await messageBox()).toHaveFocus();
-  expect(screen.getByText(/can only look things up/)).toBeVisible();
+  expect(screen.getByText(/can only\s+look things up/)).toBeVisible();
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   expect(calls.filter((call) => call.route.startsWith("POST"))).toEqual([]);
 });
@@ -419,8 +419,48 @@ test("on a wide screen the steps open by themselves and show what runs", async (
   await waitFor(() => expect(steps()).toHaveTextContent("Searched policies"));
   expect(steps()).toHaveTextContent("2 sections found");
   expect(steps()).toHaveTextContent("0.8 s");
-  expect(steps()).toHaveTextContent("Meaning, words and metadata");
+  expect(steps()).toHaveTextContent("Meaning, words, metadata");
   expect(steps()).toHaveTextContent("text-embedding-3-small");
+});
+
+test("the two model calls are steps too, each with the model that did it", async () => {
+  atWidth(1440);
+  const { answer } = await ask();
+  const modelStep = (id: string, tool: string, status: string, facts: object) => {
+    const data = { tool, status, duration_ms: status === "done" ? 1200 : null, facts };
+    return { type: "data-step", id, data };
+  };
+
+  answer.send({ type: "start" }, modelStep("a", "understand_request", "running", { model: null }));
+  await waitFor(() => expect(panel()).toBeVisible());
+  expect(status()).toHaveTextContent("Reading your question");
+
+  answer.send(
+    modelStep("a", "understand_request", "done", { model: "small-model", service: "policies" }),
+    modelStep("b", "write_answer", "running", { model: null }),
+  );
+  await waitFor(() => expect(status()).toHaveTextContent("Writing the answer"));
+  expect(steps()).toHaveTextContent("Understood your question");
+  expect(steps()).toHaveTextContent("It's about company policies");
+  expect(steps()).toHaveTextContent("small-model");
+
+  answer.send(modelStep("b", "write_answer", "done", { model: "big-model", answered: false }));
+  await waitFor(() => expect(steps()).toHaveTextContent("big-model"));
+  expect(steps()).toHaveTextContent("Read what was found");
+  expect(steps()).toHaveTextContent("It doesn't answer the question");
+  expect(steps()).not.toHaveTextContent("Wrote the answer");
+});
+
+test("a starter question is sent with one click", async () => {
+  const { user, calls } = open();
+
+  await user.click(
+    await screen.findByRole("button", { name: "Can I carry unused leave into next year?" }),
+  );
+
+  await waitFor(() => expect(calls.at(-1)?.route).toBe(SEND));
+  expect(calls.at(-1)?.body).toEqual({ text: "Can I carry unused leave into next year?" });
+  expect(screen.queryByText("What would you like to know?")).not.toBeInTheDocument();
 });
 
 test("a smaller screen waits for the line under the answer", async () => {
@@ -436,6 +476,7 @@ test("a smaller screen waits for the line under the answer", async () => {
 test("once closed it stays closed, until the person opens it again", async () => {
   atWidth(1440);
   const { user, routes } = await askAndAnswer();
+  await waitFor(() => expect(panel()).toBeVisible());
   await user.click(within(panel()!).getByRole("button", { name: "Close" }));
   const askAgain = async () => {
     const next = new LiveAnswer();
@@ -445,6 +486,7 @@ test("once closed it stays closed, until the person opens it again", async () =>
     next.write("No.");
     next.end();
     await waitFor(() => expect(status()).toHaveTextContent("Answer ready"));
+    await new Promise((later) => setTimeout(later, 50)); // It would open just after the answer
   };
 
   await askAgain();
@@ -486,7 +528,7 @@ test("a step that was running says that it was stopped", async () => {
 
 test.each([
   [{ problem: "timed_out", then: "went_on_without" }, "It took too long, so I went on without it."],
-  [{ problem: "unavailable", then: "used_backup" }, "It didn't answer, so I used the backup."],
+  [{ problem: "unavailable", then: "used_backup" }, "It stopped answering, so I used the backup."],
 ])("a failed step says what happened next", async (facts, words) => {
   atWidth(1440);
   const { answer } = await ask();
@@ -495,6 +537,7 @@ test.each([
 
   await waitFor(() => expect(panel()).toBeVisible());
   expect(steps()).toHaveTextContent("Couldn't search policies");
+  expect(steps()).not.toHaveTextContent("Not used"); // We don't know how far it got
   expect(steps()).toHaveTextContent(words);
 });
 
@@ -506,7 +549,7 @@ test("a limited search says so, and that no embedding model was used", async () 
 
   await waitFor(() => expect(panel()).toBeVisible());
   expect(steps()).toHaveTextContent("Search was limited, so something may be missing");
-  expect(steps()).toHaveTextContent("Embedding modelNot used");
+  expect(steps()).toHaveTextContent("EmbeddingNot used");
 });
 
 test("a long step counts its seconds", async () => {
@@ -520,7 +563,7 @@ test("a long step counts its seconds", async () => {
 
     await vi.advanceTimersByTimeAsync(4000);
 
-    expect(steps()).toHaveTextContent(/[45] s/);
+    await waitFor(() => expect(steps()).toHaveTextContent(/[45] s/));
   } finally {
     vi.useRealTimers();
   }

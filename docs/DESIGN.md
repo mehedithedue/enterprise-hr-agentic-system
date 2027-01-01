@@ -84,6 +84,7 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
 ### Empty
 
 - One short heading, one line on what it can do, and three questions as plain rows. Clicking one sends it. A question is hidden when the person lacks its permission.
+  - Until 7.6 connects the person's own records, all three are about policies, so that each one gets an answer.
   - How much annual leave do I have left?
   - Can I carry unused leave into next year?
   - Show my latest payroll summary
@@ -115,8 +116,10 @@ One panel with two sections, one above the other, and no tabs. It shows the sele
 | Failed | What happened and what the assistant did next, in normal text colour. Red only when the whole answer failed |
 | Stopped | That it was stopped |
 
+- Reading the question and writing the answer are steps too, because they take the most time.
+- A thin line joins the steps in the order they happened.
 - There is no "pending" state, because the assistant doesn't know its next steps. Each state has an icon and words, never only a colour.
-- Under each step are up to 5 labelled facts chosen for that tool, such as the tool's name, search mode, embedding model, sections found, leave year or pay period. They are open at first, and can be folded away. [API.md](API.md#steps) has the list.
+- Under each step are up to 5 labelled facts chosen for that tool, such as the tool's name, search mode, model used, sections found, leave year or pay period. They are open at first, and can be folded away. [API.md](API.md#steps) has the list.
 - When search was limited, its step says so, and the answer never claims that no policy exists.
 - Only a step that changes data gets a label: "Needs your Confirm".
 - Source markers in the answer are small numbered buttons, at least 24 by 24. Clicking one opens the panel and highlights that source: policy title, policy ID, version, section and page, with a link to the PDF at that page.

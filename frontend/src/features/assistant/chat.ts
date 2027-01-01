@@ -10,6 +10,20 @@ import type { TicketCategory } from "../../api/types";
 export interface StepData {
   tool: string;
   status: "running" | "done" | "failed" | "stopped";
+  duration_ms: number | null;
+  facts: {
+    model?: string | null;
+    service?: string | null;
+    answered?: boolean | null;
+    mode?: string;
+    embedding_model?: string | null;
+    sections_found?: number | null;
+    limited?: boolean;
+    year?: number;
+    period?: string | null;
+    problem?: string;
+    then?: string;
+  };
 }
 
 interface Outcome {
@@ -37,6 +51,16 @@ export interface Source {
 
 export const textOf = (message: ChatMessage) =>
   message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+/** After Stop the connection is closed, so no last update can say that a step was stopped. */
+export const stepsOf = (message: ChatMessage, isWriting: boolean) =>
+  message.parts
+    .filter((part) => part.type === "data-step")
+    .map(({ id = "", data }) => ({
+      id,
+      data:
+        data.status === "running" && !isWriting ? { ...data, status: "stopped" as const } : data,
+    }));
 
 /** Splits an answer at its markers: the odd pieces are source numbers. */
 export const splitAtMarkers = (text: string) => text.split(/\[(\d+)\]/);

@@ -71,6 +71,7 @@ class Merged:
 class SearchResult:
     hits: list[Merged]
     limited: bool = False  # Search by meaning was down, so something may be missing
+    embedding_model: str | None = None  # None when search by meaning wasn't used
 
 
 class BM25:
@@ -111,9 +112,10 @@ def hybrid_search(
             return SearchResult([])
     results: dict[str, Ranked] = {}
     limited = False
+    model = None
     if mode in (SearchMode.SEMANTIC, SearchMode.HYBRID):
         try:
-            results["semantic"] = by_meaning(question, candidates, index)
+            results["semantic"], model = by_meaning(question, candidates, index)
         except AppError:
             if mode is SearchMode.SEMANTIC:
                 raise
@@ -126,15 +128,18 @@ def hybrid_search(
     found = merge({search: ranked[:MAX_CANDIDATES] for search, ranked in results.items()})
     exact = exact_sections(question, candidates)
     found.sort(key=lambda hit: hit.candidate not in exact)  # Keeps the order otherwise
-    return SearchResult(found[:limit], limited)
+    return SearchResult(found[:limit], limited, model)
 
 
-def by_meaning(question: str, candidates: Sequence[Candidate], index: PolicyIndex) -> Ranked:
+def by_meaning(
+    question: str, candidates: Sequence[Candidate], index: PolicyIndex
+) -> tuple[Ranked, str]:
+    """Also gives the name of the model that compared them."""
     policies = list({candidate.policy_id for candidate in candidates})
     sections = {candidate.section_id: candidate for candidate in candidates}
     closest = index.search(question, policies, MAX_CANDIDATES)
-    known = [sections[section_id] for section_id in closest if section_id in sections]
-    return [(candidate, rank) for rank, candidate in enumerate(known, start=1)]
+    known = [sections[section_id] for section_id in closest.section_ids if section_id in sections]
+    return [(candidate, rank) for rank, candidate in enumerate(known, start=1)], closest.model
 
 
 def by_keywords(question: str, candidates: Sequence[Candidate]) -> Ranked:

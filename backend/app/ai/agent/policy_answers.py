@@ -4,13 +4,20 @@ import json
 import re
 from collections.abc import Generator, Sequence
 from contextlib import closing
-from dataclasses import replace
-from datetime import UTC, datetime
-from time import monotonic
 from uuid import uuid4
 
-from app.ai.agent.answering import AnsweringModel
-from app.ai.agent.engine import Failed, Part, PolicySearch, Source, Step, Text, TicketOffer
+from app.ai.agent.answering import AnsweringModel, WrittenBy
+from app.ai.agent.engine import (
+    Failed,
+    Part,
+    PolicySearch,
+    Problem,
+    Source,
+    Text,
+    TicketOffer,
+    Writing,
+)
+from app.ai.agent.steps import OpenStep, short_name
 from app.ai.ports import Message
 from app.ai.rag.retrieval.hybrid_search import SearchMode
 from app.models import TicketCategory
@@ -57,17 +64,15 @@ class PolicyAnswers:
         self._policies = policies
 
     def answer(self, question: str) -> Generator[Part]:
-        step = Step(uuid4(), PolicySearch(SearchMode.HYBRID), "running", datetime.now(UTC))
-        began = monotonic()
-        yield step
+        step = OpenStep(PolicySearch(SearchMode.HYBRID))
+        yield step.running
         found = self._policies.find_evidence(question)
         sources = [_source(marker, s) for marker, s in enumerate(found.sections, start=1)]
-        yield replace(
-            step,
-            facts=PolicySearch(SearchMode.HYBRID, len(sources), found.limited),
-            status="done",
-            duration_ms=round((monotonic() - began) * 1000),
-            source_ids=tuple(source.id for source in sources),
+        yield step.done(
+            source_ids=[source.id for source in sources],
+            sections_found=len(sources),
+            limited=found.limited,
+            embedding_model=short_name(found.embedding_model),
         )
         not_found = LIMITED if found.limited else NOT_FOUND
         if not sources:
@@ -86,11 +91,18 @@ class PolicyAnswers:
         text = ""
         held = ""  # Kept back while it can still turn out to be the code word
         gave_up = False
+        name = None
+        step = OpenStep(Writing())
+        yield step.running
         with closing(self._model.write(messages)) as parts:
             for part in parts:
+                if isinstance(part, WrittenBy):
+                    name = short_name(part.model)
+                    continue
                 if isinstance(part, Failed):
                     if held:
                         yield Text(held)
+                    yield step.failed(Problem("unavailable"), model=name)
                     yield part
                     return
                 text += part.text
@@ -103,10 +115,12 @@ class PolicyAnswers:
                     yield Text(held)
                     held = ""
         if gave_up or not text.strip():
+            yield step.done(model=name, answered=False)
             yield from _unsure(not_found)
             return
         if held:
             yield Text(held)
+        yield step.done(model=name, answered=True)
         if not markers_in(text) & set(range(1, len(sections) + 1)):
             yield from _unsure("\n\n" + UNSUPPORTED)
 

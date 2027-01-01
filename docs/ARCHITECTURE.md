@@ -70,6 +70,7 @@ ai/
     python_engine.py     the plain Python engine: understand, choose, answer
     policy_answers.py    search, then an answer from the sections found
     answering.py         main model, backup, polite end
+    steps.py             starts, times and ends one step
   rag/            finding the right policy text
     chunking/            PDF -> sections -> chunks with metadata
     embedding/           chunks -> numbers in the vector database, and `make index`
@@ -440,13 +441,33 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
 - **The chat comes from the address, and the person from the session.** If the owner of the chat were taken as the person, Sara could become Omar by sending his chat's ID.
 - **Each message stands alone for now.** The engine doesn't read the earlier ones until 7.7.
 
+### Showing the work
+
+The screen never guesses what the assistant does. The engine reports each step when it starts and again when it ends, over the same stream as the text:
+
+```
+ engine                                          panel
+ understand_request  running                     Reading your question
+                     done, model, service        Understood your question    1.2 s
+ search_policies     running                     Searching policies
+                     done, embedding, sections   Searched policies           0.4 s
+ write_answer        running                     Writing the answer
+   text, piece by piece                          (in the chat)
+                     done, model                 Wrote the answer            2.3 s
+```
+
+- **Both messages have the same `id`,** so the second takes the place of the first.
+- **The model named is the one that really did it.** When a backup takes over, its name is shown.
+- **Only facts from a fixed list are sent.** The browser turns them into words.
+- **Steps are not saved yet** (7.13), so a chat that is opened again shows only its sources.
+
 ### Answering a policy question
 
 ```
  "Can I carry over leave?"
  PolicyService    the same search as on the Policies page: published, and readable for this person
                   -> at most 5 sections, copied out, and the database is let go
- Step             "4 sections found"
+ Step             "4 sections found", with the embedding model that did it
  Source 1 to 4    title, policy ID, version, section and page, filled in by code
  Model            gets the question and the numbered sections, and nothing else
                   -> "Yes, you can carry over up to 5 days [1]."

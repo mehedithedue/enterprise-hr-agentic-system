@@ -18,6 +18,24 @@ from app.models import TicketCategory
 
 
 @dataclass(frozen=True)
+class Understanding:
+    """A model read the message and chose a service."""
+
+    tool: ClassVar = "understand_request"
+    model: str | None = None
+    service: str | None = None
+
+
+@dataclass(frozen=True)
+class Writing:
+    """A model wrote the answer."""
+
+    tool: ClassVar = "write_answer"
+    model: str | None = None
+    answered: bool | None = None  # False when what was found doesn't answer the question
+
+
+@dataclass(frozen=True)
 class PolicySearch:
     tool: ClassVar = "search_policies"
     mode: SearchMode
@@ -48,7 +66,8 @@ class Problem:
     """Why a step failed, and what the assistant did next."""
 
     problem: Literal["unavailable", "timed_out"]
-    then: Literal["tried_again", "used_backup", "went_on_without"]
+    # None when the answer ended there
+    then: Literal["tried_again", "used_backup", "went_on_without"] | None = None
 
 
 @dataclass(frozen=True)
@@ -63,7 +82,7 @@ class Step:
     """One thing the assistant did. Yield it again with the same ID to update it."""
 
     id: UUID
-    facts: PolicySearch | ProfileLookup | BalanceLookup | PayrollLookup
+    facts: Understanding | Writing | PolicySearch | ProfileLookup | BalanceLookup | PayrollLookup
     status: Literal["running", "done", "failed", "stopped"]
     started_at: datetime
     duration_ms: int | None = None

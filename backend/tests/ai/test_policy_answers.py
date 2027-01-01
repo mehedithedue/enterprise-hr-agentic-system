@@ -8,7 +8,17 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ai.agent.answering import CUT_SHORT, AnsweringModel
-from app.ai.agent.engine import Failed, Part, PolicySearch, Source, Step, Text, TicketOffer
+from app.ai.agent.engine import (
+    Failed,
+    Part,
+    PolicySearch,
+    Problem,
+    Source,
+    Step,
+    Text,
+    TicketOffer,
+    Writing,
+)
 from app.ai.agent.policy_answers import (
     LIMITED,
     NO_ANSWER,
@@ -85,7 +95,7 @@ def given_to(model: FakeLanguageModel) -> dict:
 def test_an_answer_names_its_policy_and_section(publish: Publish, ask: Ask):
     publish(LEAVE, "Annual Leave")
 
-    running, done, *sources, first, second = ask()
+    running, done, *sources, writing, first, second, wrote = ask()
 
     assert isinstance(running, Step) and isinstance(done, Step)
     assert (running.status, running.facts) == ("running", PolicySearch(SearchMode.HYBRID))
@@ -103,6 +113,10 @@ def test_an_answer_names_its_policy_and_section(publish: Publish, ask: Ask):
     )
     assert done.source_ids == tuple(s.id for s in sources if isinstance(s, Source))
     assert [first, second] == [Text("Yes, up to 5 days"), Text(", until March 31 [1].")]
+    assert isinstance(writing, Step) and isinstance(wrote, Step)
+    assert (writing.status, writing.facts) == ("running", Writing())
+    assert (wrote.id, wrote.status) == (writing.id, "done")
+    assert wrote.facts == Writing("model", answered=True)
 
 
 def test_the_model_reads_only_numbered_sections_and_the_question(
@@ -224,6 +238,8 @@ def test_the_model_may_find_that_the_sections_do_not_answer(
     assert text_of(parts) == NOT_FOUND
     assert parts[-1] == OFFER
     assert model.closed
+    [*_, wrote] = [part for part in parts if isinstance(part, Step)]
+    assert wrote.facts == Writing("model", answered=False)
 
 
 def test_giving_up_after_a_limited_search_says_what_was_limited(
@@ -261,7 +277,11 @@ def test_a_failure_halfway_ends_the_answer(publish: Publish, ask: Ask, model: Fa
     parts = ask()
 
     assert isinstance(parts[2], Source)  # Before the text, so a half answer has its sources too
-    assert parts[-2:] == [Text("Yes, up to 5 days"), Failed(CUT_SHORT)]
+    *_, half, step, end = parts
+    assert (half, end) == (Text("Yes, up to 5 days"), Failed(CUT_SHORT))
+    assert isinstance(step, Step)
+    assert (step.status, step.problem) == ("failed", Problem("unavailable"))
+    assert step.facts == Writing("model")  # It did write half of it
 
 
 def test_orders_inside_a_policy_stay_evidence(publish: Publish, ask: Ask, model: FakeLanguageModel):

@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Generator, Sequence
 from contextlib import closing
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -18,13 +19,20 @@ SORRY = (
 CUT_SHORT = "The answer was cut short. Please ask again."
 
 
+@dataclass(frozen=True)
+class WrittenBy:
+    """The model that answers. It comes just before the first piece, once it is certain."""
+
+    model: str
+
+
 class AnsweringModel:
     def __init__(self, main: LanguageModel, backup: LanguageModel | None = None) -> None:
         self._main = main
         self._backup = backup
 
-    def write(self, messages: Sequence[Message]) -> Generator[Text | Failed, None, str | None]:
-        """Yields the answer in pieces, and returns the name of the model that wrote it.
+    def write(self, messages: Sequence[Message]) -> Generator[WrittenBy | Text | Failed]:
+        """Yields the name of the model that answers, then the answer in pieces.
 
         The backup only takes over before the first piece. Later it would start another answer
         below half of this one.
@@ -34,21 +42,22 @@ class AnsweringModel:
             try:
                 with closing(model.write(messages)) as pieces:
                     for piece in pieces:
-                        started = True
+                        if not started:
+                            started = True
+                            yield WrittenBy(model.name)
                         yield Text(piece)
-                return model.name
+                return
             except AIError:  # The adapter has logged why
                 if started:
                     yield Failed(CUT_SHORT)
-                    return model.name
+                    return
         yield Failed(SORRY)
-        return None
 
-    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
-        """Raises AIError when neither model can."""
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> tuple[T, str]:
+        """The form, and the name of the model that filled it in. Raises AIError when none can."""
         for model in self._in_order():
             try:
-                return model.fill_in(instructions, text, form)
+                return model.fill_in(instructions, text, form), model.name
             except AIError:
                 continue
         raise AIError("No model could fill in the form")

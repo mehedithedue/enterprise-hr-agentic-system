@@ -337,13 +337,17 @@ Both engines must send the same parts, so the screen never knows which one is ru
 
 | `tool` | Facts |
 |---|---|
+| `understand_request` | `model`, `service`: `policies`, `profile`, `leave_balance`, `payroll`, `none` or `unrelated` |
+| `write_answer` | `model`, `answered`: `false` when the sections didn't answer the question |
 | `search_policies` | `mode`, `embedding_model`, `sections_found`, `limited` |
 | `get_profile` | None |
 | `get_leave_balance` | `year` |
 | `get_payroll_summary` | `period` |
-| Any tool that failed | Also `problem`: `unavailable` or `timed_out`, and `then`: `tried_again`, `used_backup` or `went_on_without` |
+| Any tool that failed | Also `problem`: `unavailable` or `timed_out`, and `then`: `tried_again`, `used_backup`, `went_on_without`, or `null` when the answer ended there |
 
 - A fact that isn't known yet is `null`, such as `sections_found` while the search runs.
+- `understand_request` and `write_answer` are the two calls to a language model. They are steps too, so the panel shows everything that takes time. A fixed sentence, such as the polite no, has no `write_answer`.
+- `model` is the one that really did it, so it names the backup when that one took over.
 - `embedding_model` is the model that really compared the question, so it names the backup when that one took over. It is `null` when no model did.
 - A salary amount is never in a step.
 - Searching for a private policy gives the same facts, counts and words as searching for one that doesn't exist.

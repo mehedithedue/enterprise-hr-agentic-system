@@ -4,7 +4,7 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: 7.5.** 7.8 was done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
+**Next: 7.5.** 7.8 and 7.15 were done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -163,8 +163,8 @@ The code goes in `backend/app/ai/agent/`.
 - [ ] **7.12 Pass on legal and medical questions.** Offer a person instead of a definite answer. *Done when 5 such questions all offer a ticket.*
 - [ ] **7.13 Save traces.** Each step, service, result and time. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
-- [ ] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), which shows only sources since 7.8, from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
-- [ ] **7.16 Open it from anywhere.** The menu button is there since 7.8. Left: the top bar on small screens, the shortcut and the three starter questions. See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
+- [x] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
+- [ ] **7.16 Open it from anywhere.** The menu button and starter questions about policies are there since 7.15. Left: the top bar on small screens, the shortcut, and the starter questions about the person's own records (with 7.6). See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
 - [ ] **7.17 Show old chats.** A chat already reopens by its address since 7.8. Left: list and delete, behind "Chats" in the header. Deleting asks once more, in place, and starts on Cancel. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
 
 **Step check:** journeys A and C work in the browser.

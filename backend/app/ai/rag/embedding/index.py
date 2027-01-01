@@ -70,7 +70,7 @@ class PolicyIndex:
         for embedder in self._embedders:
             self._remove(embedder, policy_id)
 
-    def search(self, question: str, policy_ids: Sequence[UUID], limit: int) -> list[UUID]:
+    def search(self, question: str, policy_ids: Sequence[UUID], limit: int) -> Closest:
         """The sections of these policies with the closest chunks, best first."""
         with _as_app_error():
             try:
@@ -122,12 +122,13 @@ class PolicyIndex:
 
     def _closest(
         self, embedder: Embedder, question: str, policy_ids: Sequence[UUID], limit: int
-    ) -> list[UUID]:
+    ) -> Closest:
         [values] = embedder.embed([question])
         matches = self._store.search(embedder.name, values, policy_ids, limit)
         good = [match for match in matches if match.score >= self._cut_off]
         # A long section has several chunks. Its best one decides its place.
-        return list(dict.fromkeys(UUID(str(match.metadata["section_id"])) for match in good))
+        sections = dict.fromkeys(UUID(str(match.metadata["section_id"])) for match in good)
+        return Closest(list(sections), embedder.name)
 
 
 @contextmanager

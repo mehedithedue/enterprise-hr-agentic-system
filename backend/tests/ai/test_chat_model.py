@@ -9,7 +9,7 @@ import pytest
 from openai import OpenAI
 from pydantic import BaseModel
 
-from app.ai.agent.answering import CUT_SHORT, SORRY, AnsweringModel
+from app.ai.agent.answering import CUT_SHORT, SORRY, AnsweringModel, WrittenBy
 from app.ai.agent.engine import Failed, Part, Text
 from app.ai.ports import AIError, Message
 from app.ai.setup import make_answering_model
@@ -39,13 +39,8 @@ def backup() -> FakeLanguageModel:
 
 def write(model: AnsweringModel) -> tuple[list[Part], str | None]:
     """The parts, and the model that wrote them."""
-    parts: list[Part] = []
-    writing = model.write(QUESTION)
-    while True:
-        try:
-            parts.append(next(writing))
-        except StopIteration as end:
-            return parts, end.value
+    first, *rest = model.write(QUESTION)
+    return (rest, first.model) if isinstance(first, WrittenBy) else ([first, *rest], None)
 
 
 def test_the_main_model_writes_and_the_backup_is_not_asked(
@@ -104,10 +99,10 @@ def test_stop_ends_the_model_too(main: FakeLanguageModel):
 
 def test_the_backup_fills_in_a_form_too(main: FakeLanguageModel, backup: FakeLanguageModel):
     both = AnsweringModel(main, backup)
-    assert both.fill_in("Read it.", "text", Form) == Form(days=1)
+    assert both.fill_in("Read it.", "text", Form) == (Form(days=1), main.name)
 
     main.broken = True
-    assert both.fill_in("Read it.", "text", Form) == Form(days=2)
+    assert both.fill_in("Read it.", "text", Form) == (Form(days=2), backup.name)
 
     backup.broken = True
     with pytest.raises(AIError):

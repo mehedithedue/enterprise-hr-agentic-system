@@ -1,16 +1,20 @@
 import { ArrowDown } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import { useSavedChat } from "../../api/queries";
 import { Button } from "../../components/Button";
 import { LoadError, Loading } from "../../components/Messages";
 import { Answer } from "./Answer";
-import { type ChatMessage, sourcesOf, textOf, useConversation } from "./chat";
+import { type ChatMessage, stepsOf, textOf, useConversation } from "./chat";
 import { MessageBox } from "./MessageBox";
-import { SourcesPanel } from "./SourcesPanel";
+import { type Shown, StepsPanel } from "./StepsPanel";
 import { useFollow } from "./useFollow";
+import { Welcome } from "./Welcome";
 import { nowDoing } from "./words";
+
+const WIDE = 1280; // From here the panel is a column beside the chat. The same as Tailwind's xl
+const CLOSED = "assistant-panel-closed";
 
 export function AssistantPage() {
   const { chatId } = useParams();
@@ -55,12 +59,37 @@ function Conversation({
     navigate(`/assistant/${chatId}`, { replace: true, state: { startedIn: id } }),
   );
   const { ref, onScroll, isFollowing, follow } = useFollow(messages);
-  const [open, setOpen] = useState<{ messageId: string; marker?: number } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const opener = useRef<HTMLElement>(null);
 
   const title = messages[0] ? textOf(messages[0]) : "New chat";
   const doing = isAnswering ? nowDoing(messages) : "";
-  const openMessage = messages.find((message) => message.id === open?.messageId);
+  const newest = messages.at(-1);
+  const shownMessage = shown?.messageId
+    ? messages.find((message) => message.id === shown.messageId)
+    : newest?.role === "assistant"
+      ? newest
+      : undefined;
+
+  // Also when a fast answer has ended already. An old chat that was opened again has no news.
+  const isLive = isAnswering || news !== "";
+  const hasStarted = isLive && newest !== undefined && stepsOf(newest, true).length > 0;
+  useEffect(() => {
+    if (!hasStarted || window.innerWidth < WIDE || localStorage.getItem(CLOSED)) return;
+    setShown((now) => now ?? { byPerson: false });
+  }, [hasStarted]);
+
+  function send(text: string) {
+    follow();
+    setShown((now) => now && { byPerson: false }); // Back to the newest answer
+    ask(text);
+  }
+
+  function close() {
+    setShown(null);
+    if (window.innerWidth >= WIDE) localStorage.setItem(CLOSED, "yes");
+    opener.current?.focus();
+  }
 
   return (
     <div className="relative flex h-full overflow-hidden">
@@ -79,13 +108,7 @@ function Conversation({
         >
           <div className="mx-auto max-w-[720px] space-y-8">
             {messages.length === 0 && (
-              <div className="pt-[12vh]">
-                <h2 className="text-xl font-medium">What would you like to know?</h2>
-                <p className="mt-2 text-ink-secondary">
-                  I answer from the company's policies and show you where it says so. I can only look
-                  things up.
-                </p>
-              </div>
+              <Welcome onAsk={send} />
             )}
             {messages.map((message) =>
               message.role === "user" ? (
@@ -101,9 +124,10 @@ function Conversation({
                   key={message.id}
                   message={message}
                   isWriting={isAnswering && message === messages.at(-1)}
-                  onOpenSources={(element, marker) => {
+                  onOpen={(element, marker) => {
                     opener.current = element;
-                    setOpen({ messageId: message.id, marker });
+                    localStorage.removeItem(CLOSED);
+                    setShown({ messageId: message.id, marker, byPerson: true });
                   }}
                 />
               ),
@@ -131,10 +155,7 @@ function Conversation({
             <MessageBox
               isAnswering={isAnswering}
               onStop={stop}
-              onAsk={(text) => {
-                follow();
-                ask(text);
-              }}
+              onAsk={send}
             />
           </div>
           {/* The only thing a screen reader hears by itself. Single words would be noise. */}
@@ -144,14 +165,12 @@ function Conversation({
         </div>
       </div>
 
-      {open && openMessage && (
-        <SourcesPanel
-          sources={sourcesOf(openMessage)}
-          selected={open}
-          onClose={() => {
-            setOpen(null);
-            opener.current?.focus();
-          }}
+      {shown && (
+        <StepsPanel
+          message={shownMessage}
+          isWriting={isAnswering && (!shownMessage || shownMessage === newest)}
+          shown={shown}
+          onClose={close}
         />
       )}
     </div>

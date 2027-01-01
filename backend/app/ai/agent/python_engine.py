@@ -14,8 +14,9 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from app.ai.agent.answering import SORRY, AnsweringModel
-from app.ai.agent.engine import Failed, Part, Text
+from app.ai.agent.engine import Failed, Part, Problem, Text, Understanding
 from app.ai.agent.policy_answers import PolicyAnswers
+from app.ai.agent.steps import OpenStep, short_name, written
 from app.ai.ports import AIError, Message
 from app.services.policies import PolicyService
 
@@ -87,13 +88,17 @@ class PythonEngine:
         self._policy_answers = PolicyAnswers(model, policies)
 
     def run(self, chat_id: UUID, text: str) -> Generator[Part]:
+        step = OpenStep(Understanding())
+        yield step.running
         try:
             # As JSON, so the message can't pretend to be part of the instructions.
             message = json.dumps({"message": text}, ensure_ascii=False)
-            understood = self._model.fill_in(UNDERSTAND, message, Understood)
+            understood, model = self._model.fill_in(UNDERSTAND, message, Understood)
         except AIError:
+            yield step.failed(Problem("unavailable"))
             yield Failed(SORRY)
             return
+        yield step.done(model=short_name(model), service=understood.service.value)
         if understood.service is Service.POLICIES:
             yield from self._policy_answers.answer(text)
         elif understood.service is Service.UNRELATED:
@@ -101,7 +106,7 @@ class PythonEngine:
         elif understood.service in NOT_CONNECTED:
             yield Text(NOT_CONNECTED[understood.service])
         else:
-            yield from self._model.write([Message("system", TALK), Message("user", text)])
+            yield from written(self._model, [Message("system", TALK), Message("user", text)])
 
     def resume(
         self, chat_id: UUID, action_id: UUID, answer: Literal["confirm", "cancel"]
