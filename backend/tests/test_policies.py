@@ -397,13 +397,51 @@ def test_a_policy_stays_a_draft_when_the_model_or_the_store_is_down(
 
 
 @pytest.mark.parametrize("part", ["embedder", "vectors"])
-def test_search_says_when_it_is_down(
+def test_search_goes_on_with_words_when_meaning_is_down(
+    sign_in: SignIn, publish, request: pytest.FixtureRequest, part: str
+):
+    publish()
+    sara = sign_in("sara")
+    assert sara.get(f"{POLICIES}/search?q=unused days").json()["limited"] is False
+    request.getfixturevalue(part).broken = True
+
+    response = sara.get(f"{POLICIES}/search?q=unused days")
+
+    assert response.status_code == 200
+    assert response.json()["limited"] is True
+    assert response.json()["items"]
+    assert all("semantic" not in hit["found_by"] for hit in response.json()["items"])
+
+
+def test_finding_nothing_also_says_that_search_was_limited(
+    sign_in: SignIn, publish, embedder: FakeEmbedder
+):
+    publish()
+    embedder.broken = True
+
+    answer = sign_in("sara").get(f"{POLICIES}/search?q=spaceship").json()
+
+    assert (answer["items"], answer["limited"]) == ([], True)
+
+
+def test_a_limited_search_still_hides_private_policies(
+    sign_in: SignIn, publish, embedder: FakeEmbedder
+):
+    publish(readers="hr")
+    embedder.broken = True
+
+    assert sign_in("sara").get(f"{POLICIES}/search?q=unused days").json()["items"] == []
+    assert sign_in("hana").get(f"{POLICIES}/search?q=unused days").json()["items"]
+
+
+@pytest.mark.parametrize("part", ["embedder", "vectors"])
+def test_only_meaning_says_when_it_is_down(
     sign_in: SignIn, publish, request: pytest.FixtureRequest, part: str
 ):
     publish()
     request.getfixturevalue(part).broken = True
 
-    response = sign_in("sara").get(f"{POLICIES}/search?q=unused days")
+    response = sign_in("sara").get(f"{POLICIES}/search?q=unused days&mode=semantic")
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "search_unavailable"
@@ -424,7 +462,7 @@ def test_nothing_is_open_in_the_database_while_the_model_works(
     details = (PolicyCategory.LEAVE, "1.0", date(2027, 1, 1), Readers.EVERYONE, "a.pdf", PDF)
     policies.publish(policies.create("Annual leave", *details).id)
 
-    assert policies.search("unused days")
+    assert policies.search("unused days").hits
     assert len(embedder.asked) == 4
 
 

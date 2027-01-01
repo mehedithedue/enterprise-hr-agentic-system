@@ -38,6 +38,12 @@ class PolicyHit:
         return self.section.policy
 
 
+@dataclass(frozen=True)
+class PolicySearch:
+    hits: list[PolicyHit]
+    limited: bool = False  # Search by meaning was down, so something may be missing
+
+
 def sections_of(pdf: bytes) -> list[PolicySection]:
     return [
         PolicySection(
@@ -82,15 +88,15 @@ class PolicyService:
     def _can_change_readers(self) -> bool:
         return decide(self._actor, Action.POLICY_CHANGE_READERS) is Decision.ALLOWED
 
-    def search(self, question: str, mode: SearchMode = SearchMode.HYBRID) -> list[PolicyHit]:
+    def search(self, question: str, mode: SearchMode = SearchMode.HYBRID) -> PolicySearch:
         """The sections that fit the question, best first. Only current text, even for HR."""
         authorize(self._session, self._actor, Action.POLICY_READ)
         if not question.strip():
-            return []
+            return PolicySearch([])
         candidates = self._candidates()
         self._session.commit()  # Nothing stays open in the database while we wait for the model.
         found = hybrid_search(question, candidates, self._index, mode, MAX_RESULTS)
-        return self._still_allowed(found)
+        return PolicySearch(self._still_allowed(found.hits), found.limited)
 
     def _candidates(self) -> list[Candidate]:
         policies = self._session.scalars(

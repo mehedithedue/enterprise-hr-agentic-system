@@ -82,7 +82,10 @@ def _search(
     session: Session, index: PolicyIndex, mode: SearchMode, question: PolicyQuestion
 ) -> list[Found]:
     actor = Actor(uuid4(), uuid4(), "Evaluation", "evaluation@example.com", question.asked_by)
-    return [_found(hit) for hit in PolicyService(session, actor, index).search(question.text, mode)]
+    result = PolicyService(session, actor, index).search(question.text, mode)
+    if result.limited:
+        raise SystemExit("Search by meaning is down, so these scores would say nothing about it")
+    return [_found(hit) for hit in result.hits]
 
 
 def _found(hit: PolicyHit) -> Found:

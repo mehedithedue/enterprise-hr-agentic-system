@@ -4,7 +4,7 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: 6.7 and 6.8, with 6.2. Then 6.13.**
+**Next: step 7.** To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -127,7 +127,7 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 - [x] **6.4 Read and split documents.** Split the PDFs by section, keeping the title, number and page. Join sections that continue on the next page, leave out page headers and footers, and keep table rows together. Step 4 saves one section for each page, and already refuses a scan. Compare the result with the PDF by eye for a few policies. *Done when a section that continues on the next page is one section, with its number and page.*
 - [x] **6.5 Store embeddings.** In Chroma, behind the `VectorStore` interface. `PolicyService` uses them through `PolicyIndex`. *Done when loading a file twice doesn't create copies.*
 - [x] **6.6 Replace versions.** Publishing a new version retires the old one. *Done when search only returns approved, current text.* [BR-06]
-- [ ] **6.7 Write 40 test questions.** In `backend/app/ai/evals/`. Include the expected section, and 10 with no answer. Include the ones that failed in the first try: "holidays I didn't take" (Carry-Over Rules), "I got the flu while on vacation" (Illness During Vacation), "physiotherapy" (found only by keyword), "Can I bring my dog to work?" (no answer), and a question with "leave" in another sense, such as "where do I leave my bike", because the keyword search takes it for leaving or time off. Written in `policy_questions.py`, and waiting for that second person. *Done when a second person has checked them.* [M1]
+- [ ] **6.7 Write 40 test questions.** In `backend/app/ai/evals/`. Include the expected section, and 10 with no answer. Include the ones that failed in the first try: "holidays I didn't take" (Carry-Over Rules), "I got the flu while on vacation" (Illness During Vacation), "physiotherapy" (found only by keyword), "Can I bring my dog to work?" (no answer), and a question with "leave" in another sense, such as "where do I leave my bike", because the keyword search takes it for leaving or time off. Written in `policy_questions.py`, and the facts are checked by a test. Only the second person is left. *Done when a second person has checked them.* [M1]
 - [ ] **6.8 Tune the search.** `make eval` is ready for this. Choose the cut-off using those questions, and compare the `semantic`, `keyword`, `metadata` and `hybrid` modes. Choose how much each search counts in the merge, too. Today all three count the same, `CUT_OFF` is 0.3 and `ENOUGH_WORDS` is 0.5, all starting values. *Done when the results of all four modes are written down.*
   - First run of `make eval`, hybrid: the right section was first for 21 of 30 and in the top 5 for 26. Nothing was found for 4 of the 10 without an answer. The judge passed 30 of 40, and agreed with the code on all 40.
   - First try, with only 16 questions: the right section came first for 12 in hybrid, 13 in semantic, 8 in keyword and 4 in metadata. It was in the top 5 for 15, 14, 8 and 4. So hybrid is not clearly better yet.
@@ -137,6 +137,8 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 - [x] **6.12 Add hybrid search.** Chunks with overlap and metadata, and three searches (semantic, keyword and metadata) merged by rank. *Done when each mode can be used alone, and a hidden policy's ID gives the same results as one that doesn't exist.* [BR-01]
 - [ ] **6.13 Try re-ranking.** After 6.8. A second model reads the best 20 or so sections together with the question, and sorts them again. Decide together which model, behind an interface in `ports.py`. It only ever gets sections the person may read. *Done when the 40 questions are scored with and without it, with the added time and cost, and the decision to keep it or not is in DECISIONS.md.*
 
+- [ ] **6.14 Check the backups in depth.** Later, with 6.8. The embedding backup, the second key and the limited search are built and tested with fakes. Left to do: try Groq, Gemini and xAI with real keys, measure how long a person waits when the main model hangs (up to 20 seconds for each try), and score a run on words and metadata only. *Done when the results are written down.*
+
 **Step check:** known questions find the right section, and unknown ones find nothing useful.
 
 ## Step 7: First assistant
@@ -144,7 +146,7 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 The code goes in `backend/app/ai/agent/`.
 
 - [ ] **7.0 Define `AssistantEngine`.** One way to send a message and one to answer a Confirm card. *Done when a fake engine can drive the chat screen.*
-- [ ] **7.1 Connect the language model.** Add a time limit, one retry and a backup model. *Done when a forced failure still gives a polite reply.*
+- [ ] **7.1 Connect the language model.** Add a time limit, one retry and a backup model, which can be from another provider. Switching between keys of one provider already works in `model_client.py`. The backup also takes over when every key is out of credit, and the trace says which model answered. *Done when a forced failure still gives a polite reply.*
 - [ ] **7.2 Build the workflow.** Understand the request, choose a service, then answer. *Done when saved chats survive a restart.*
 - [ ] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
 - [ ] **7.4 Admit uncertainty.** Offer a support ticket when evidence is weak. *Done when all 10 questions with no answer are handled this way.*

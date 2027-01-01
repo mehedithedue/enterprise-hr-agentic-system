@@ -36,3 +36,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.uv]
+# Chroma's local embedding model still calls methods that tokenizers 1.0 removed.
+constraint-dependencies = ["tokenizers<1"]

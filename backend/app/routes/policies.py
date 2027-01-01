@@ -66,6 +66,7 @@ class PolicyHitOut(Output):
 class PolicyHits(Output):
     items: list[PolicyHitOut]
     next_cursor: str | None = None
+    limited: bool
 
 
 def policy_service(request: Request, session: Database, actor: CurrentActor) -> PolicyService:
@@ -104,7 +105,8 @@ def search_policies(
     q: Annotated[str, Query(min_length=1, max_length=200)],
     mode: SearchMode = SearchMode.HYBRID,
 ) -> PolicyHits:
-    return PolicyHits(items=[found(hit) for hit in policies.search(q, mode)])
+    result = policies.search(q, mode)
+    return PolicyHits(items=[found(hit) for hit in result.hits], limited=result.limited)
 
 
 @router.get("/{policy_id}")

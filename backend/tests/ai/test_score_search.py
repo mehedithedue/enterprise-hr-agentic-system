@@ -1,5 +1,6 @@
 """Scoring policy search, with a fake embedder and a fake judge."""
 
+import pytest
 from sqlalchemy.orm import Session
 
 from app.ai.evals.judge import Judge, Opinion
@@ -10,7 +11,7 @@ from app.ai.rag.embedding.reindex import make_searchable
 from app.ai.rag.retrieval.hybrid_search import SearchMode
 from app.models import Role
 from app.seeders.policies import add_policies
-from tests.fakes import FakeModel
+from tests.fakes import FakeEmbedder, FakeModel
 
 GOOD = Opinion(reason="It is there.", relevance=2, correctness=2)
 NOTES = PolicyQuestion(
@@ -68,3 +69,15 @@ def test_a_judge_that_fails_once_does_not_stop_the_run(session: Session, index: 
     assert fine.verdict is not None
     counts = summary([broken, fine])
     assert (counts["judged"], counts["judge_passed"], counts["judge_failed_to_answer"]) == (1, 1, 1)
+
+
+def test_it_stops_when_search_by_meaning_is_down(
+    session: Session, index: PolicyIndex, embedder: FakeEmbedder
+):
+    """Otherwise a run without the model would look like a bad score of the model."""
+    add_policies(session)
+    make_searchable(session, index)
+    embedder.broken = True
+
+    with pytest.raises(SystemExit):
+        score(session, index, SearchMode.HYBRID, [NOTES], Judge(FakeModel(GOOD)))

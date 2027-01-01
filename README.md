@@ -41,14 +41,27 @@ The key is for policy search. Without one, the app stops and says so. The tests 
 
 ### Use another AI provider
 
-Set the model and that provider's key in `.env`, then restart `make dev`:
+Change one line in `.env`, fill in that provider's key, and restart `make dev`:
 
 ```bash
-EMBEDDING_MODEL=gemini:gemini-embedding-001
-GEMINI_API_KEY=...
+AI_PROVIDER=groq
+GROQ_API_KEY=...
 ```
 
-Gemini, Groq, OpenAI and xAI are known. For another one that accepts OpenAI-style requests, add its address and key name in `backend/app/settings.py`. No other file changes. Only OpenAI has been tried with a real key so far.
+| `AI_PROVIDER` | Policy search uses | The judge uses |
+|---|---|---|
+| `openai` | `text-embedding-3-small` | `gpt-5.5` |
+| `gemini` | `gemini-embedding-001` | `gemini-3.8-flash` |
+| `groq` | `all-MiniLM-L6-v2`, on this computer | `openai/gpt-oss-120b` |
+| `xai` (Grok) | `all-MiniLM-L6-v2`, on this computer | `grok-4.7` |
+
+- **The model on this computer** needs no key and no credit. The first use downloads about 80 MB.
+- **After a change, `make dev` embeds the policies again,** because numbers from two models can't be compared.
+- **`EMBEDDING_MODEL` and `JUDGE_MODEL`** choose one model by itself. They win over `AI_PROVIDER`, so remove them from `.env` if you want one line to switch everything.
+- **`EMBEDDING_BACKUP=local:all-MiniLM-L6-v2`** keeps policy search working by itself when the main model stops. `make dev` embeds the policies with both models.
+- **A second key for the same provider** is used by itself when the first is refused or out of credit: `OPENAI_API_KEY=first-key,second-key`.
+
+To add a provider that accepts OpenAI-style requests, add it to `PROVIDERS` and its key to `Settings`, both in `backend/app/settings.py`. Only OpenAI and the model on this computer have been tried for real so far.
 
 ## Documents
 

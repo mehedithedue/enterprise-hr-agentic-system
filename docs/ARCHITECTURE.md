@@ -370,12 +370,25 @@ People only ever see the PDF. A scan has no text, so it is refused with a clear 
 
 | To change | Do this |
 |---|---|
-| The model or provider | Set `EMBEDDING_MODEL` and its key in `.env` |
+| The provider | Set `AI_PROVIDER` and its key in `.env`. See the [README](../README.md#use-another-ai-provider) |
+| Only the embedding model | Set `EMBEDDING_MODEL`. `local:all-MiniLM-L6-v2` runs on this computer, without a key |
+| The model that takes over | Set `EMBEDDING_BACKUP`. When only the backup fails, publishing goes on, and the next `make index` fills the gap |
 | The vector database | Write one adapter, and choose it in `backend/app/ai/setup.py` |
 
 See [ADR 0003](adr/0003-adapters-for-ai-services.md).
 
-**If the model or Chroma doesn't answer,** publishing stops with `503` and the policy stays a draft, so a published policy is always searchable. A draft is never sent to the provider. The text of every published policy is, also a private one, which is one more reason to use made-up data only.
+**If a key is refused or out of credit,** the app goes on with the next key of the same provider, when `.env` has more than one. The model stays the same, so the numbers still fit.
+
+**If the embedding model stops,** search goes down one step at a time:
+
+```
+ main model  ->  EMBEDDING_BACKUP, with its own vectors  ->  words and metadata only
+                                                             the answer says `limited: true`
+```
+
+The backup works because every policy is embedded by both models beforehand, each in its own collection. Numbers from two models can't be compared, so a model without its own vectors would find nothing. That is why any other model takes a change in `.env` and a restart, which embeds all policies with it.
+
+**If the main model or Chroma doesn't answer,** publishing stops with `503` and the policy stays a draft, so a published policy is always searchable. A draft is never sent to the provider. The text of every published policy is, also a private one, which is one more reason to use made-up data only.
 
 **`make index` embeds only what changed,** and `make dev` runs it at the start. A chunk's ID is made from its content, so new text, new metadata or another way of chunking is noticed, and only those policies are embedded again. It also clears what is left of retired policies. Each model has its own collection, because numbers from two models can't be compared.
 

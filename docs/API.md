@@ -261,7 +261,7 @@ An audit record has `id`, `at`, `actor`, `action`, `record_type`, `record_id`, `
 
 Search looks only at published policies the person may read, also for HR. It returns the 5 best sections, best first. `found_by` lists the searches that found a section: `semantic`, `keyword` or `metadata`. `mode` is one of those to use only that search, or `hybrid` (the default) for all three. `score` only orders the results: it comes from the ranks, so it doesn't say how sure the search is. `number` is `null` when the heading has none. `page` is where the section starts.
 
-Searching and publishing need the embedding model and the vector database. When one doesn't answer, both give `503` and a policy stays a draft. `retired` is final, and its readers can't change.
+Publishing needs the embedding model and the vector database. When one doesn't answer, it gives `503` and the policy stays a draft. Searching goes on with a backup model, or else with words and metadata only. Then `limited`, next to `items`, is `true`: something may be missing, so finding nothing doesn't mean that no policy exists. Only `mode=semantic` gives `503`. `retired` is final, and its readers can't change.
 
 `can_open` says whether this person may open the PDF. A system administrator sees the details of every policy, to change its readers, but gets `404` for the PDF unless they are one of them.
 

@@ -4,6 +4,7 @@ Only ever gets sections that the person may read, so nothing here can reveal a h
 includes the statistics: how rare a word is gets counted in those sections only.
 """
 
+import logging
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -15,7 +16,10 @@ from uuid import UUID
 
 from app.ai.rag.chunking.pdf_sections import POLICY_CODE
 from app.ai.rag.embedding.index import PolicyIndex
+from app.errors import AppError
 from app.models import PolicyCategory
+
+logger = logging.getLogger(__name__)  # `log` is the logarithm here
 
 ENOUGH_WORDS = 0.5  # A match needs at least half of the words. Task 6.8 measures it.
 RRF_K = 60  # The usual value. Larger means that first place counts for less.
@@ -63,6 +67,12 @@ class Merged:
     found_by: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class SearchResult:
+    hits: list[Merged]
+    limited: bool = False  # Search by meaning was down, so something may be missing
+
+
 class BM25:
     """The classic word score. A rare word counts more, and so does a word in a short text."""
 
@@ -86,8 +96,11 @@ class BM25:
 
 def hybrid_search(
     question: str, candidates: Sequence[Candidate], index: PolicyIndex, mode: SearchMode, limit: int
-) -> list[Merged]:
-    """The candidates that fit the question, best first. Asks the model, so it can be slow."""
+) -> SearchResult:
+    """The candidates that fit the question, best first. Asks the model, so it can be slow.
+
+    When search by meaning is down, hybrid goes on with the other two and says so.
+    """
     # A policy ID in the question narrows the search to that policy. One that is hidden is never a
     # candidate, so it finds nothing, just like one that doesn't exist. Searching the other policies
     # would give text that looks like an answer about this one.
@@ -95,10 +108,17 @@ def hybrid_search(
         named = named_policies(question, candidates)
         candidates = [c for c in candidates if c.policy_id in named]
         if not candidates:
-            return []
+            return SearchResult([])
     results: dict[str, Ranked] = {}
+    limited = False
     if mode in (SearchMode.SEMANTIC, SearchMode.HYBRID):
-        results["semantic"] = by_meaning(question, candidates, index)
+        try:
+            results["semantic"] = by_meaning(question, candidates, index)
+        except AppError:
+            if mode is SearchMode.SEMANTIC:
+                raise
+            logger.warning("Search by meaning is down, so only words and metadata are used")
+            limited = True
     if mode in (SearchMode.KEYWORD, SearchMode.HYBRID):
         results["keyword"] = by_keywords(question, candidates)
     if mode in (SearchMode.METADATA, SearchMode.HYBRID):
@@ -106,7 +126,7 @@ def hybrid_search(
     found = merge({search: ranked[:MAX_CANDIDATES] for search, ranked in results.items()})
     exact = exact_sections(question, candidates)
     found.sort(key=lambda hit: hit.candidate not in exact)  # Keeps the order otherwise
-    return found[:limit]
+    return SearchResult(found[:limit], limited)
 
 
 def by_meaning(question: str, candidates: Sequence[Candidate], index: PolicyIndex) -> Ranked:

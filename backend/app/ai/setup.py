@@ -1,23 +1,37 @@
 """Chooses the adapters. To change the vector database, change it here."""
 
 from app.ai.adapters.chroma_store import chroma_at, temporary_chroma
+from app.ai.adapters.local_embedder import local_embedder
 from app.ai.adapters.model_client import connect
 from app.ai.evals.judge import Judge
+from app.ai.ports import Embedder
 from app.ai.rag.embedding.index import PolicyIndex
-from app.settings import Settings, split_model
+from app.settings import LOCAL, Settings, split_model
+
+
+def make_embedder(settings: Settings, name: str) -> Embedder:
+    return local_embedder(name) if split_model(name)[0] == LOCAL else connect(settings, name)
 
 
 def make_policy_index(settings: Settings) -> PolicyIndex:
-    return PolicyIndex(connect(settings, settings.embedding_model), chroma_at(settings.chroma_url))
+    backup = settings.embedding_backup
+    return PolicyIndex(
+        make_embedder(settings, settings.embedding_model),
+        chroma_at(settings.chroma_url),
+        backup=make_embedder(settings, backup) if backup else None,
+    )
 
 
 def make_temporary_policy_index(settings: Settings) -> PolicyIndex:
-    """The same model, with an empty store that nothing else uses."""
-    return PolicyIndex(connect(settings, settings.embedding_model), temporary_chroma())
+    """The same model, with an empty store that nothing else uses.
+
+    Without the backup, so the scores are always about one model.
+    """
+    return PolicyIndex(make_embedder(settings, settings.embedding_model), temporary_chroma())
 
 
 def make_judge(settings: Settings) -> Judge:
     provider, _ = split_model(settings.judge_model)
-    if not settings.key_of(provider):
+    if not settings.keys_of(provider):
         raise SystemExit(f"{provider.upper()}_API_KEY is empty in .env, but JUDGE_MODEL needs it")
     return Judge(connect(settings, settings.judge_model, timeout=60))  # Nobody is waiting

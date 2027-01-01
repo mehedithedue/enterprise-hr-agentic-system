@@ -184,6 +184,10 @@ export interface PolicyHit {
   found_by: ("semantic" | "keyword" | "metadata")[];
 }
 
+export interface PolicyHits extends List<PolicyHit> {
+  limited: boolean;
+}
+
 export interface Payroll {
   period: string;
   gross_cents: number;

@@ -16,7 +16,7 @@ from app.settings import Settings
 def model(answer) -> ModelClient:
     http = httpx2.Client(transport=httpx2.MockTransport(answer))
     client = OpenAI(api_key="secret-key", http_client=http, max_retries=0)
-    return ModelClient(client, "groq:some/model:v1")
+    return ModelClient([client], "groq:some/model:v1")
 
 
 def reply(vectors: list[list[float]]) -> httpx2.Response:
@@ -80,6 +80,78 @@ def test_each_provider_gets_only_its_own_key(name: str, host: str, monkeypatch):
 
     assert host in made["base_url"]
     assert made["api_key"] == name.split(":")[0] + "-key"
+
+
+def with_keys(answers: dict[str, httpx2.Response], used: list[str]) -> ModelClient:
+    """A client with one key for each answer."""
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        used.append(key)
+        return answers[key]
+
+    http = httpx2.Client(transport=httpx2.MockTransport(answer))
+    clients = [OpenAI(api_key=key, http_client=http, max_retries=0) for key in answers]
+    return ModelClient(clients, "openai:some-model")
+
+
+def refusal(status: int, code: str = "other") -> httpx2.Response:
+    return httpx2.Response(status, json={"error": {"message": "private text", "code": code}})
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_the_next_key_is_used_when_one_is_refused_or_empty(status: int, caplog):
+    used: list[str] = []
+    client = with_keys(
+        {"first-key": refusal(status, "insufficient_quota"), "second-key": reply([[1.0]])}, used
+    )
+
+    with caplog.at_level(logging.WARNING):
+        assert client.embed(["one"]) == [[1.0]]
+        assert client.embed(["one"]) == [[1.0]]
+
+    assert used == ["first-key", "second-key", "second-key"]  # The empty one isn't asked again
+    assert "key 1 of 2" in caplog.text
+    assert "out of credit" in caplog.text
+    for hidden in ("first-key", "second-key", "private text"):
+        assert hidden not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": "invalid-argument", "error": "Incorrect API key provided."},
+        [{"error": {"code": 400, "message": "Please pass a valid API key"}}],
+    ],
+)
+def test_some_providers_call_a_wrong_key_a_bad_request(body: object):
+    used: list[str] = []
+    wrong = httpx2.Response(400, json=body)
+    client = with_keys({"first-key": wrong, "second-key": reply([[1.0]])}, used)
+
+    assert client.embed(["one"]) == [[1.0]]
+    assert used == ["first-key", "second-key"]
+
+
+def test_it_is_an_error_when_no_key_works():
+    used: list[str] = []
+    client = with_keys({"first-key": refusal(429), "second-key": refusal(401)}, used)
+
+    with pytest.raises(AIError):
+        client.embed(["one"])
+
+    assert used == ["first-key", "second-key"]
+
+
+@pytest.mark.parametrize("status", [400, 500])
+def test_another_key_is_not_tried_when_the_key_is_not_the_problem(status: int):
+    used: list[str] = []
+    client = with_keys({"first-key": refusal(status), "second-key": reply([[1.0]])}, used)
+
+    with pytest.raises(AIError):
+        client.embed(["one"])
+
+    assert used == ["first-key"]
 
 
 class Form(BaseModel):

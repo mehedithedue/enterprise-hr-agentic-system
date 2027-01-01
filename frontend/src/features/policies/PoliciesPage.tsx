@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { usePolicies, usePolicySearch } from "../../api/queries";
-import type { Me, Policy } from "../../api/types";
+import type { Me, Policy, PolicyHit } from "../../api/types";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/Field";
 import { LoadError, Loading } from "../../components/Messages";
@@ -18,14 +18,28 @@ function Results({ words }: { words: string }) {
   if (!data) {
     return error ? <LoadError error={error} onRetry={refetch} /> : <Loading what="results" />;
   }
-  if (data.items.length === 0) {
+  return (
+    <>
+      {data.limited && (
+        <p role="status" className="mb-4 text-sm text-ink-secondary">
+          Search is limited right now and only finds sections that use your words. Try other words,
+          or search again later.
+        </p>
+      )}
+      <Hits hits={data.items} />
+    </>
+  );
+}
+
+function Hits({ hits }: { hits: PolicyHit[] }) {
+  if (hits.length === 0) {
     return (
       <p className="text-ink-secondary">We couldn't find that in the policies you can read.</p>
     );
   }
   return (
     <ul aria-label="Search results" className="rounded-xl bg-card shadow-card">
-      {data.items.map(({ policy, position, number, heading, page }) => (
+      {hits.map(({ policy, position, number, heading, page }) => (
         <li key={`${policy.id}-${position}`} className={row}>
           <Link to={`/policies/${policy.id}?page=${page}`} className={link}>
             {number && `${number}. `}

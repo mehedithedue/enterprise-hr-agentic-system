@@ -23,7 +23,7 @@ import type {
   Payroll,
   Person,
   Policy,
-  PolicyHit,
+  PolicyHits,
   Profile,
   Readers,
   Role,
@@ -284,7 +284,7 @@ export function usePolicy(id: string) {
 export function usePolicySearch(words: string) {
   return useQuery({
     queryKey: [...POLICIES, "search", words],
-    queryFn: () => api<List<PolicyHit>>(`/policies/search?q=${encodeURIComponent(words)}`),
+    queryFn: () => api<PolicyHits>(`/policies/search?q=${encodeURIComponent(words)}`),
     retry: false, // The server already tries more than once.
   });
 }

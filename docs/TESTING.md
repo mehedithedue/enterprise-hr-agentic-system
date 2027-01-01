@@ -230,15 +230,24 @@ Also check:
 
 ## When something is down
 
-Policy search needs Chroma and the AI provider. The rest must work without them.
+Publishing needs Chroma and the AI provider. Search goes on with less, and the rest must work without them.
 
 1. Stop Chroma in another terminal: `pkill -f "chroma run --path chroma"`.
-2. Search a policy: "Policy search isn't working right now. Please try again in a few minutes."
-3. Publish a draft as Hana: the same message, and it stays a draft.
+2. Search `physiotherapy`: the benefits policy, under "Search is limited right now". Search `can I keep leftover vacation?`: the same line, and nothing found.
+3. Publish a draft as Hana: "Policy search isn't working right now. Please try again in a few minutes." It stays a draft.
 4. Open My leave and Payroll: both still work. So does the address above with `mode=keyword`.
 5. Start it again with `make dev-vectors`, and search once more.
 
-**If search is down and Chroma is running,** read the terminal of `make dev`. `AuthenticationError, status 401` means that the provider refused the key.
+**If search is down and Chroma is running,** read the terminal of `make dev`. These lines say what to do:
+
+| In the terminal | Do this |
+|---|---|
+| `AuthenticationError, status 401`, or `BadRequestError, status 400` with Gemini or xAI | The provider probably refused the key. Correct it in `.env` |
+| `RateLimitError, status 429, out of credit` | Add a second key after a comma, add credit, or [use another provider](../README.md#use-another-ai-provider) |
+| `key 1 of 2 is out of credit. Trying the next one` | Nothing. The app goes on with the other key |
+| `Searching with the backup` | Nothing now. The main model is down, and the line above it says why |
+
+Restart `make dev` after changing `.env`. Meanwhile, leave, payroll, support and reading policies all keep working.
 
 ## Start again with fresh data
 

@@ -67,7 +67,7 @@ def test_only_the_key_of_the_chosen_provider_is_needed(monkeypatch: pytest.Monke
     assert "gemini-secret" not in repr(settings)
 
 
-@pytest.mark.parametrize("model", ["", "text-embedding-3-small", "nobody:model", "openai:"])
+@pytest.mark.parametrize("model", ["text-embedding-3-small", "nobody:model", "openai:"])
 def test_a_model_needs_a_known_provider(monkeypatch: pytest.MonkeyPatch, model: str):
     monkeypatch.setenv("EMBEDDING_MODEL", model)
 
@@ -87,3 +87,112 @@ def test_the_judge_needs_a_known_provider_too(monkeypatch: pytest.MonkeyPatch):
 
     with pytest.raises(SystemExit, match="JUDGE_MODEL"):
         load_settings(env_file=None)
+
+
+def test_a_provider_can_have_several_keys(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "first-secret, second-secret,")
+
+    settings = load_settings(env_file=None)
+
+    assert settings.keys_of("openai") == ["first-secret", "second-secret"]
+    assert "secret" not in repr(settings.openai_api_key)
+
+
+def test_only_commas_is_no_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OPENAI_API_KEY", " , ")
+
+    with pytest.raises(SystemExit, match="OPENAI_API_KEY"):
+        load_settings(env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("provider", "embedding", "judge"),
+    [
+        ("openai", "openai:", "openai:"),
+        ("gemini", "gemini:", "gemini:"),
+        ("groq", "local:", "groq:"),  # Groq and xAI have no embedding model
+        ("xai", "local:", "xai:"),
+    ],
+)
+def test_one_setting_switches_every_model(
+    monkeypatch: pytest.MonkeyPatch, provider: str, embedding: str, judge: str
+):
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("AI_PROVIDER", provider)
+    monkeypatch.setenv(f"{provider.upper()}_API_KEY", "some-key")
+
+    settings = load_settings(env_file=None)
+
+    assert settings.embedding_model.startswith(embedding)
+    assert settings.judge_model.startswith(judge)
+
+
+def test_one_model_can_still_be_chosen_by_itself(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AI_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "some-key")
+    monkeypatch.setenv("EMBEDDING_MODEL", "gemini:gemini-embedding-001")
+    monkeypatch.setenv("GEMINI_API_KEY", "another-key")
+
+    settings = load_settings(env_file=None)
+
+    assert settings.embedding_model == "gemini:gemini-embedding-001"
+    assert settings.judge_model.startswith("groq:")
+
+
+def test_the_chosen_provider_needs_its_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AI_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+
+    with pytest.raises(SystemExit, match="GROQ_API_KEY"):
+        load_settings(env_file=None)
+
+
+def test_an_unknown_provider_is_named(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AI_PROVIDER", "nobody")
+
+    with pytest.raises(SystemExit, match="AI_PROVIDER"):
+        load_settings(env_file=None)
+
+
+def test_an_empty_line_counts_as_not_set(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AI_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "some-key")
+    monkeypatch.setenv("EMBEDDING_MODEL", "")
+    monkeypatch.setenv("JUDGE_MODEL", "")
+
+    settings = load_settings(env_file=None)
+
+    assert settings.embedding_model.startswith("local:")
+    assert settings.judge_model.startswith("groq:")
+
+
+def test_there_is_no_backup_unless_one_is_chosen():
+    assert load_settings(env_file=None).embedding_backup == ""
+
+
+@pytest.mark.parametrize("model", ["all-MiniLM-L6-v2", "nobody:model"])
+def test_a_backup_needs_a_known_provider(monkeypatch: pytest.MonkeyPatch, model: str):
+    monkeypatch.setenv("EMBEDDING_BACKUP", model)
+
+    with pytest.raises(SystemExit, match="EMBEDDING_BACKUP"):
+        load_settings(env_file=None)
+
+
+def test_a_backup_needs_its_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("EMBEDDING_BACKUP", "gemini:gemini-embedding-001")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+
+    with pytest.raises(SystemExit, match="GEMINI_API_KEY is empty, but EMBEDDING_BACKUP"):
+        load_settings(env_file=None)
+
+
+def test_a_backup_that_is_also_the_main_model_is_left_out(monkeypatch: pytest.MonkeyPatch):
+    """So that AI_PROVIDER=groq, which searches with the local model, needs no other change."""
+    monkeypatch.setenv("AI_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "some-key")
+    monkeypatch.setenv("EMBEDDING_BACKUP", "local:all-MiniLM-L6-v2")
+
+    settings = load_settings(env_file=None)
+
+    assert settings.embedding_model == "local:all-MiniLM-L6-v2"
+    assert settings.embedding_backup == ""

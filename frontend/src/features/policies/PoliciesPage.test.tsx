@@ -109,6 +109,21 @@ test("when search is down it says so at once, and can be tried again", async () 
   expect(await screen.findByText(/we couldn't find that/i)).toBeVisible();
 });
 
+test("a limited search says so, also when it finds nothing", async () => {
+  fakeServer({
+    ...routes,
+    "GET /api/policies/search?q=pension": {
+      body: { items: [], next_cursor: null, limited: true },
+    },
+  });
+  await openPage();
+
+  await userEvent.type(screen.getByLabelText("Search policies"), "pension{Enter}");
+
+  expect(await screen.findByText(/search is limited right now/i)).toBeVisible();
+  expect(screen.getByText(/we couldn't find that/i)).toBeVisible();
+});
+
 test("a policy stays a draft when it can't be made searchable", async () => {
   const draft = { ...leavePolicy, status: "draft" };
   const down = "Policy search isn't working right now.";
