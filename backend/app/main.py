@@ -5,13 +5,14 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request, Response
 
 from app.ai.rag.embedding.index import PolicyIndex
-from app.ai.setup import make_policy_index
+from app.ai.setup import NewEngine, make_engine_factory, make_policy_index
 from app.database import make_engine
 from app.errors import AppError, add_error_handlers, to_response
 from app.routes import (
     accounts,
     audit,
     auth,
+    chats,
     leave,
     notifications,
     payroll,
@@ -33,7 +34,11 @@ def from_our_own_site(request: Request) -> bool:
     return origin is None or urlsplit(origin).netloc == request.headers.get("host")
 
 
-def create_app(settings: Settings, policy_index: PolicyIndex | None = None) -> FastAPI:
+def create_app(
+    settings: Settings,
+    policy_index: PolicyIndex | None = None,
+    new_engine: NewEngine | None = None,
+) -> FastAPI:
     engine = make_engine(settings.database_url, settings.database_busy_timeout_ms)
 
     @asynccontextmanager
@@ -45,6 +50,7 @@ def create_app(settings: Settings, policy_index: PolicyIndex | None = None) -> F
     app.state.engine = engine
     app.state.limiter = AttemptLimiter()
     app.state.policy_index = policy_index or make_policy_index(settings)
+    app.state.new_engine = new_engine or make_engine_factory(settings)
     add_error_handlers(app)
 
     @app.middleware("http")
@@ -70,6 +76,7 @@ def create_app(settings: Settings, policy_index: PolicyIndex | None = None) -> F
     app.include_router(payroll.router)
     app.include_router(tickets.router)
     app.include_router(policies.router)
+    app.include_router(chats.router)
     app.include_router(notifications.router)
     app.include_router(audit.router)
     return app

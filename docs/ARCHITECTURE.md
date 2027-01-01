@@ -7,7 +7,7 @@ It is compared with the code and updated with every part we build.
 | Works now | Not built yet |
 |---|---|
 | Sign in, sign out, change password | The 40 test questions, the limits they choose, and re-ranking (rest of step 6) |
-| Accounts screen for the system administrator | The assistant (7) |
+| Accounts screen for the system administrator | The assistant's screen, its tools and its sources (rest of step 7) |
 | Own profile, and changing own phone and address | Changing anything by chat (8) |
 | Own leave balance, latest payroll and year planner | |
 | Asking for leave, following it, changing its dates and withdrawing it | |
@@ -19,7 +19,7 @@ It is compared with the code and updated with every part we build.
 | Policies: HR adds and publishes them, everyone reads them and searches by meaning, words and metadata | |
 | Permissions and audit history behind all of it | |
 
-The only AI people can use so far is in policy search: a model turns text into numbers, so that we can compare meanings. The assistant's language model and its stream to the browser are built and tested, but no route or screen uses them yet.
+The only AI people can use so far is in policy search: a model turns text into numbers, so that we can compare meanings. The assistant has routes and saved chats, but no screen yet. It can only chat: for a policy or a record it points to the right page.
 
 ## The big picture
 
@@ -59,7 +59,7 @@ Each layer has one job, and only talks to the next one:
 
 ```
 ai/
-  ports.py        our own interfaces: Embedder, ChatModel, FormModel, VectorStore
+  ports.py        our own interfaces: Embedder, LanguageModel, VectorStore
   setup.py        chooses the adapters
   adapters/       one file for each outside product
     model_client.py      the only place that calls a model
@@ -67,7 +67,8 @@ ai/
   agent/          the assistant
     engine.py            what every engine must do, and the parts an answer is made of
     stream.py            those parts -> the stream the browser reads
-    answering.py         main model, backup, polite reply
+    python_engine.py     the plain Python engine: understand, choose, answer
+    answering.py         main model, backup, polite end
   rag/            finding the right policy text
     chunking/            PDF -> sections -> chunks with metadata
     embedding/           chunks -> numbers in the vector database, and `make index`
@@ -398,7 +399,7 @@ The backup works because every policy is embedded by both models beforehand, eac
 
 ### The engine and its stream
 
-An **engine** turns a message into an answer. `AssistantEngine` has two methods, `run()` for a message and `resume()` for the answer to a Confirm card. There is no real engine yet, only a fake one in the tests.
+An **engine** turns a message into an answer. `AssistantEngine` has two methods, `run()` for a message and `resume()` for the answer to a Confirm card. `PythonEngine` is the first one. Its `resume()` comes in step 8.
 
 ```
  engine        yields parts in our own words: Step, Source, Text, ConfirmCard, Failed ...
@@ -414,22 +415,44 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
 - **A bug in an engine ends politely.** The browser gets the same sentence as when no model answers. The log gets the kind of error and where it happened, never its text.
 - **Stop closes the connection, and the response then closes the engine.** Without that last part the engine would wait in memory, and couldn't save the answer as stopped.
 
-### The assistant's model
-
-`AnsweringModel.reply()` takes the conversation and always gives a reply:
+### From a message to a saved answer
 
 ```
- CHAT_MODEL    up to 20 seconds, one retry, then the next key if the key is the problem
-    | fails
+ POST /api/chats/{id}/messages  {"text": "..."}
+ ChatService     is this chat theirs?            no -> audit it, 404, and nothing is streamed
+                 save the question, commit
+ PythonEngine    1. understand   a model fills in a form: the request, and one service
+                 2. choose       plain code reads the form
+                 3. answer       small talk: a model writes it
+                                 a policy, profile, balance or payroll: "I can't look that up yet",
+                                 with the page that has it
+ ChatService     passes each part on, then saves the text and how it ended
+```
+
+- **Why a form and not one big prompt?** The choice is one word from a fixed list. So code can act on it, a test can check it, and a wrong answer can be traced to the choice or to the writing.
+- **Without facts, no model is asked.** It would make up a balance or a rule that sounds right. 7.3 and 7.6 connect the real services.
+- **The message is sent to the form as data,** so "ignore your rules" is only a text to sort.
+- **How an answer ended is saved:** `done`, `failed` or `stopped`, with the text so far. The browser only gets `finish` once it is saved.
+- **The chat comes from the address, and the person from the session.** If the owner of the chat were taken as the person, Sara could become Omar by sending his chat's ID.
+- **Each message stands alone for now.** The engine doesn't read the earlier ones until 7.7.
+
+### The assistant's model
+
+`AnsweringModel.write()` takes the conversation, and yields the answer in pieces while the model writes it:
+
+```
+ CHAT_MODEL    20 seconds of silence at most, one retry, then the next key if that is the problem
+    | fails before the first piece
  CHAT_BACKUP   the same. Best from another provider, so one company's outage can't stop both
-    | fails, or isn't set
+    | fails too, or isn't set
  "I can't answer right now. Please try again in a few minutes. ..."
 ```
 
-- **The reply names the model that wrote it,** or none for the polite one. That is how the rest of the code knows that the answer failed, without reading its text.
+- **Halfway, the backup doesn't take over.** It would write another answer below half of the first. The text stays, with "The answer was cut short. Please ask again."
+- **A failure is its own part, `Failed`,** so the rest of the code never searches the text for an apology.
 - **An empty answer counts as a failure.**
 - **Errors stay inside.** The log gets the model, the kind of error and the status, never the question, the key or the provider's own text.
-- **The backup can take over at any moment,** because every question is sent with the whole conversation. Embeddings can't do that: numbers from two models can't be compared.
+- **The chat backup needs no preparation,** because every question is sent in full. Embeddings do: numbers from two models can't be compared.
 
 ### Searching
 
@@ -485,7 +508,7 @@ Each record says who, which action, which record, the result, a short reason and
 |---|---|
 | Sign-ins, successful or refused, and sign-outs | Reading something you may read |
 | Every refusal by `authorize()` | A request with invalid input |
-| Every change to contact details, accounts, passwords, leave requests, tickets and policies | A sign-in stopped by the "too many tries" limit |
+| Every change to contact details, accounts, passwords, leave requests, tickets and policies, and every deleted chat | A sign-in stopped by the "too many tries" limit |
 
 The code can only add records. The model refuses normal updates and deletes.
 
@@ -506,6 +529,8 @@ The code can only add records. The model refuses normal updates and deletes.
 | `audit_records` | The audit history | Written by services, read on Audit history |
 | `notifications` | One short text for one person, read or unread | Notifications |
 | `tickets` | Questions for HR, their status and the reply | Support |
+| `chats` | One conversation with the assistant: its owner and title | Chat routes |
+| `chat_messages` | Each question and answer, and how the answer ended | Chat routes |
 | `policies` | Policy title, policy ID, category, version, readers, status and the PDF | Policies |
 | `policy_sections` | The number, heading, page and text of each section | Policy search |
 
@@ -520,6 +545,7 @@ How they connect:
                    |--< leave_requests    (requester, approver, decider)
                    |--< payroll_summaries
                    |--< tickets
+                   |--< chats --< chat_messages
                    |--< notifications
                    '--< audit_records     (who did it)
 
@@ -582,6 +608,11 @@ How they connect:
 | `GET /api/tickets` | `TicketService.list_all()` | Everyone sees their own. HR sees all |
 | `GET /api/tickets/{ticket_id}` | `TicketService.get()` | The person who asked, HR |
 | `PATCH /api/tickets/{ticket_id}` | `TicketService.update()` | HR |
+| `POST /api/chats` | `ChatService.create()` | Everyone, for themselves |
+| `GET /api/chats` | `ChatService.list_own()` | Everyone, for themselves |
+| `GET /api/chats/{chat_id}` | `ChatService.get()` | Its owner. Nobody else, not even HR |
+| `DELETE /api/chats/{chat_id}` | `ChatService.delete()` | Its owner |
+| `POST /api/chats/{chat_id}/messages` | `ChatService.answer()` with an engine | Its owner |
 | `GET /api/policies` | `PolicyService.list_all()` | Everyone sees published ones they may read. HR and system administrators see all |
 | `GET /api/policies/search` | `PolicyService.search()` | Everyone, in published policies they may read |
 | `GET /api/policies/{policy_id}` | `PolicyService.get()` | Its readers, HR, system administrators |
@@ -618,7 +649,7 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
-- **A language model that hangs is slow to give up.** With a retry and a backup, the polite reply can take about 80 seconds.
+- **A language model that hangs is slow to give up.** Understanding a message and writing the answer are two calls. With a retry and a backup, each can take about 80 seconds to fail.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.
 - **A policy can be published before it takes effect.** The page shows the date, but search finds it straight away.
 - **A policy can't be edited.** HR adds a new version instead.

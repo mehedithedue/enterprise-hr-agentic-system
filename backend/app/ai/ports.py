@@ -4,7 +4,7 @@ Code outside this folder uses only these names, so a new provider or vector data
 adapter and one changed line in `setup.py`.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import UUID
@@ -56,20 +56,18 @@ class Message:
     text: str
 
 
-@dataclass(frozen=True)
-class Reply:
-    text: str
-    model: str | None  # The one that wrote it. None when no model could answer.
-
-
 class ChatModel(Protocol):
     """A language model that answers a conversation with text."""
 
     name: str
 
-    def reply(self, messages: Sequence[Message]) -> Reply:
-        """Raises AIError when there is no answer."""
+    def write(self, messages: Sequence[Message]) -> Generator[str]:
+        """Yields the answer in pieces, as the model writes it. Raises AIError, also halfway."""
         ...
+
+
+class LanguageModel(ChatModel, FormModel, Protocol):
+    """One that can do both."""
 
 
 class VectorStore(Protocol):

@@ -11,6 +11,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import clock
+from app.ai.agent.engine import Text
 from app.ai.rag.embedding.index import PolicyIndex
 from app.database import make_engine, migrate
 from app.main import create_app
@@ -22,7 +23,7 @@ from app.services.permissions import Actor
 from app.services.sign_in import AttemptLimiter
 from app.services.sign_in import sign_in as start_session
 from app.settings import Settings
-from tests.fakes import FakeEmbedder, FakeVectorStore
+from tests.fakes import FakeEmbedder, FakeEngine, FakeVectorStore
 
 SignIn = Callable[[str], TestClient]
 
@@ -80,8 +81,16 @@ def index(embedder: FakeEmbedder, vectors: FakeVectorStore) -> PolicyIndex:
 
 
 @pytest.fixture
-def app(url: str, logins: dict[str, str], index: PolicyIndex) -> FastAPI:
-    return create_app(Settings(_env_file=None, database_url=url), index)
+def engine_of_chat() -> FakeEngine:
+    return FakeEngine(Text("Hello "), Text("there."))
+
+
+@pytest.fixture
+def app(
+    url: str, logins: dict[str, str], index: PolicyIndex, engine_of_chat: FakeEngine
+) -> FastAPI:
+    settings = Settings(_env_file=None, database_url=url)
+    return create_app(settings, index, lambda session, actor: engine_of_chat)
 
 
 @pytest.fixture

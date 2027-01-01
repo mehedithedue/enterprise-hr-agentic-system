@@ -1,13 +1,23 @@
-"""Chooses the adapters. To change the vector database, change it here."""
+"""Chooses the adapters and the engine. To change the vector database, change it here."""
+
+from collections.abc import Callable
+
+from sqlalchemy.orm import Session
 
 from app.ai.adapters.chroma_store import chroma_at, temporary_chroma
 from app.ai.adapters.local_embedder import local_embedder
 from app.ai.adapters.model_client import connect
 from app.ai.agent.answering import AnsweringModel
+from app.ai.agent.engine import AssistantEngine
+from app.ai.agent.python_engine import PythonEngine
 from app.ai.evals.judge import Judge
 from app.ai.ports import Embedder
 from app.ai.rag.embedding.index import PolicyIndex
+from app.services.permissions import Actor
 from app.settings import LOCAL, Settings, split_model
+
+# An engine works for one signed-in person, so each request makes its own.
+NewEngine = Callable[[Session, Actor], AssistantEngine]
 
 
 def make_embedder(settings: Settings, name: str) -> Embedder:
@@ -45,3 +55,8 @@ def make_answering_model(settings: Settings) -> AnsweringModel:
         connect(settings, settings.chat_model, retries=1),
         backup=connect(settings, backup, retries=1) if backup else None,
     )
+
+
+def make_engine_factory(settings: Settings) -> NewEngine:
+    model = make_answering_model(settings)
+    return lambda session, actor: PythonEngine(model)

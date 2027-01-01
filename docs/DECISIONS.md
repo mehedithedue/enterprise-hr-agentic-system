@@ -32,6 +32,8 @@ The course specification describes what the system should do and leaves the tech
 | Reading PDFs | `pypdf` | Plain Python with nothing else to install | Decided |
 | Showing PDFs | `react-pdf`, loaded only when needed | Works the same on phones, and a source in chat can later open the right page | Decided |
 | Chat screen | Vercel AI SDK's `useChat`, on that screen only | Handles streaming and the Confirm card. A small hook of ours can replace it | Decided |
+| Choosing a service | A model fills in a small form, and plain code goes where the form says | The choice can be tested alone (7.9), and the model can only name a service that exists | Decided |
+| Saved chats | In the HR database, next to the other records | The owner, the list and deleting work the same with both engines, and every check uses the one permission function | Decided |
 | Where the assistant is | Its own page, `/assistant`, with the normal menu beside it | Refresh, Back and links work, and there is room for the steps and sources. A floating bubble has neither | Decided |
 | What the Steps panel gets | Safe facts from a fixed list for each tool, never raw arguments, results or errors | A raw payload could show a salary, a private policy or an internal error. A fixed list can only show what we chose | Decided |
 | Traces | Our own database rows | Outside tracing services would receive chat data | Decided |
@@ -44,7 +46,7 @@ The course specification describes what the system should do and leaves the tech
 3. Create tables only through Alembic migrations. Use its batch mode, because SQLite can't make every table change directly.
 4. Store times in UTC, money as whole cents, and IDs as UUIDs.
 5. Keep transactions short. SQLite allows only one writer at a time. Never call a language model inside one.
-6. Keep saved assistant state in its own file, separate from HR data.
+6. Keep LangGraph's own saved state (its checkpoints) in its own file, separate from HR data. The chats people see are normal tables.
 7. Keep the vector database behind one interface, `VectorStore`, so pgvector can replace Chroma.
 
 **The move isn't a one-line change.** You will also copy the data, swap the search and saved-state parts, and run every test against PostgreSQL. With Supabase, also decide whether to keep your own login or use theirs.

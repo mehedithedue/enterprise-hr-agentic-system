@@ -1,9 +1,13 @@
-"""Gets an answer from a language model, also on a bad day."""
+"""Uses a language model, also on a bad day: the main one, then the backup, then a polite end."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import closing
 
-from app.ai.ports import AIError, ChatModel, Message, Reply
+from pydantic import BaseModel
+
+from app.ai.agent.engine import Failed, Text
+from app.ai.ports import AIError, LanguageModel, Message
 
 log = logging.getLogger(__name__)
 
@@ -11,21 +15,46 @@ SORRY = (
     "I can't answer right now. Please try again in a few minutes. "
     "If it can't wait, ask HR on the Support page."
 )
+CUT_SHORT = "The answer was cut short. Please ask again."
 
 
 class AnsweringModel:
-    """The main model, then the backup, then a polite reply. So it never raises AIError."""
+    def __init__(self, main: LanguageModel, backup: LanguageModel | None = None) -> None:
+        self._main = main
+        self._backup = backup
 
-    def __init__(self, main: ChatModel, backup: ChatModel | None = None) -> None:
-        self._models = [main, backup] if backup else [main]
+    def write(self, messages: Sequence[Message]) -> Generator[Text | Failed, None, str | None]:
+        """Yields the answer in pieces, and returns the name of the model that wrote it.
 
-    def reply(self, messages: Sequence[Message]) -> Reply:
-        """`model` in the reply says who answered. It is None for the polite one."""
-        for place, model in enumerate(self._models):
-            if place > 0:
-                log.warning("Answering with the backup, %s", model.name)
+        The backup only takes over before the first piece. Later it would start another answer
+        below half of this one.
+        """
+        for model in self._in_order():
+            started = False
             try:
-                return model.reply(messages)
+                with closing(model.write(messages)) as pieces:
+                    for piece in pieces:
+                        started = True
+                        yield Text(piece)
+                return model.name
+            except AIError:  # The adapter has logged why
+                if started:
+                    yield Failed(CUT_SHORT)
+                    return model.name
+        yield Failed(SORRY)
+        return None
+
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
+        """Raises AIError when neither model can."""
+        for model in self._in_order():
+            try:
+                return model.fill_in(instructions, text, form)
             except AIError:
-                continue  # The adapter has logged why
-        return Reply(SORRY, None)
+                continue
+        raise AIError("No model could fill in the form")
+
+    def _in_order(self) -> Generator[LanguageModel]:
+        yield self._main
+        if self._backup:
+            log.warning("Going on with the backup, %s", self._backup.name)
+            yield self._backup

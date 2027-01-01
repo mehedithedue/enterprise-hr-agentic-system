@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts, employee information, support tickets, policies, leave requests, notifications and the audit history. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information, support tickets, policies, leave requests, notifications, the audit history, and chats without Confirm cards (7.2). Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -303,7 +303,7 @@ Don't confuse our steps with the SDK's own `start-step` and `finish-step` parts,
 
 Both engines must send the same parts, so the screen never knows which one is running.
 
-`GET /api/chats` returns `id`, `title` and `updated_at`, latest first. `title` is the first question, shortened. A chat is created with its first message, so opening the page leaves no empty chats behind.
+`GET /api/chats` returns `id`, `title` and `updated_at`, latest first. `title` is the first question, shortened to 60 characters. It is `null` until something is asked, and the list leaves those chats out. The screen creates a chat when the first message is sent, not when the page opens. `text` can have 4,000 characters at most.
 
 ### Steps
 
@@ -370,6 +370,24 @@ Everything of ours goes in `providerMetadata.hr`, because the SDK drops other ex
 
 ### Reopened chats
 
-`GET /api/chats/{id}` returns the messages with the same parts as the stream, so the screen has one way to draw them. Each answer also has `metadata.status`: `done`, `failed` or `stopped`.
+`GET /api/chats/{id}` returns the messages with the same parts as the stream, so the screen has one way to draw them. Each answer also has `metadata.status`: `done`, `failed` or `stopped`. It is `null` for a question.
+
+```json
+{
+  "id": "7c40...",
+  "title": "Hi there",
+  "updated_at": "2027-01-04T14:05:00Z",
+  "messages": [
+    {
+      "id": "e1f2...",
+      "role": "assistant",
+      "parts": [{ "type": "text", "text": "Hello! How can I help?" }],
+      "metadata": { "status": "done" }
+    }
+  ]
+}
+```
+
+`role` is `user` or `assistant`, the names that the SDK uses. Steps and sources are added to `parts` by 7.3 and 7.13.
 
 Access to every source is checked again. When the person can no longer read one of an answer's policies, that answer comes back without its text, steps and sources, and with `metadata.status` set to `unavailable`.

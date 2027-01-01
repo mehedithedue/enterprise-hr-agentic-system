@@ -7,7 +7,7 @@ from zlib import crc32
 from pydantic import BaseModel
 
 from app.ai.agent.engine import Part
-from app.ai.ports import AIError, Match, Message, Reply, Vector
+from app.ai.ports import AIError, Match, Message, Vector
 from app.ai.rag.retrieval.hybrid_search import words_of
 
 SAME_MEANING = {"holiday": "vacation", "leftover": "unused"}
@@ -51,27 +51,45 @@ class FakeModel:
         return form.model_validate(self._answer.model_dump())
 
 
-class FakeChatModel:
-    """Stands in for a model that writes an answer. It always gives the same one."""
+class FakeLanguageModel:
+    """Writes the same pieces each time, and fills in the same form."""
 
-    def __init__(self, name: str = "fake:chat", answer: str = "Hello.") -> None:
+    def __init__(
+        self, name: str = "fake:model", *pieces: str, form: BaseModel | None = None
+    ) -> None:
         self.name = name
-        self._answer = answer
-        self.asked: list[Sequence[Message]] = []
+        self._pieces = pieces
+        self._form = form
+        self.asked_to_write: list[Sequence[Message]] = []
+        self.asked_to_fill_in: list[tuple[str, str]] = []
         self.broken = False
+        self.breaks_after: int | None = None  # How many pieces still arrive
+        self.closed = False
 
-    def reply(self, messages: Sequence[Message]) -> Reply:
-        self.asked.append(messages)
-        if self.broken:
+    def write(self, messages: Sequence[Message]) -> Generator[str]:
+        self.asked_to_write.append(messages)
+        try:
+            if self.broken:
+                raise AIError("The fake is broken")
+            for count, piece in enumerate(self._pieces):
+                if count == self.breaks_after:
+                    raise AIError("The fake is broken")
+                yield piece
+        finally:
+            self.closed = True
+
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
+        self.asked_to_fill_in.append((instructions, text))
+        if self.broken or self._form is None:
             raise AIError("The fake is broken")
-        return Reply(self._answer, self.name)
+        return form.model_validate(self._form.model_dump())
 
 
 class FakeEngine:
     """Stands in for the assistant. It plays the parts it was given. An exception is raised."""
 
     def __init__(self, *parts: Part | Exception) -> None:
-        self._parts = parts
+        self.parts = parts
         self.asked: list[tuple[UUID | str, ...]] = []
         self.played = 0
         self.ended = False
@@ -88,7 +106,7 @@ class FakeEngine:
 
     def _play(self) -> Generator[Part]:
         try:
-            for part in self._parts:
+            for part in self.parts:
                 if isinstance(part, Exception):
                     raise part
                 self.played += 1

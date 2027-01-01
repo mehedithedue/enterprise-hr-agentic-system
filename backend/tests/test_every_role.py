@@ -23,6 +23,7 @@ from app.models import (
 from app.services import notifications
 from app.services.accounts import AccountService
 from app.services.audit_history import AuditHistoryService
+from app.services.chats import ChatService
 from app.services.leave import LeaveService
 from app.services.leave_decisions import LeaveDecisionService
 from app.services.notifications import NotificationService
@@ -57,6 +58,8 @@ SOMEONE_ELSES = {
     Action.POLICY_READ: (NOT_THIS_ONE, YES, YES, NOT_THIS_ONE),  # One for managers
     Action.POLICY_MANAGE: (NEVER, NEVER, YES, NEVER),
     Action.POLICY_CHANGE_READERS: (NEVER, NEVER, YES, YES),
+    Action.CHAT_USE: (NOT_THIS_ONE,) * 4,  # Not even HR
+    Action.CHAT_DELETE: (NOT_THIS_ONE,) * 4,
     Action.ACCOUNT_MANAGE: (NEVER, NEVER, NEVER, YES),
     Action.AUDIT_READ: (NEVER, NEVER, YES, YES),
 }
@@ -77,6 +80,8 @@ THEIR_OWN = {
     Action.PAYROLL_READ: (YES,) * 4,
     Action.TICKET_CREATE: (YES,) * 4,
     Action.TICKET_READ: (YES,) * 4,
+    Action.CHAT_USE: (YES,) * 4,
+    Action.CHAT_DELETE: (YES,) * 4,
     Action.ACCOUNT_MANAGE: (NEVER,) * 4,
 }
 
@@ -137,6 +142,7 @@ def test_what_each_role_can_do_with_someone_elses_records(
     policies.publish(published)
     drafted = policies.create("Not ready", PolicyCategory.OTHER, *details).id
     account = session.scalars(select(Account).filter_by(employee_id=omar.employee_id)).one()
+    chat = ChatService(session, omar).create()
 
     attempts: dict[Action, Attempt] = {
         Action.PROFILE_READ: lambda p: ProfileService(session, p).get_profile(omar.employee_id),
@@ -153,6 +159,8 @@ def test_what_each_role_can_do_with_someone_elses_records(
         Action.POLICY_CHANGE_READERS: lambda p: PolicyService(session, p, index).change_readers(
             published, Readers.HR
         ),
+        Action.CHAT_USE: lambda p: ChatService(session, p).get(chat.id),
+        Action.CHAT_DELETE: lambda p: ChatService(session, p).delete(chat.id),
         Action.ACCOUNT_MANAGE: lambda p: AccountService(session, p).change(account.id, None, False),
         Action.AUDIT_READ: lambda p: AuditHistoryService(session, p).list_newest(),
     }
@@ -175,6 +183,7 @@ def test_what_each_role_can_do_with_their_own_records(session: Session, actor: A
     session.commit()
     note = NotificationService(session, person).list_own()[0]
     account = session.scalars(select(Account).filter_by(employee_id=me)).one()
+    chat = ChatService(session, person).create()
 
     attempts: dict[Action, Attempt] = {
         Action.PROFILE_READ: lambda p: ProfileService(session, p).get_own_profile(),
@@ -190,6 +199,8 @@ def test_what_each_role_can_do_with_their_own_records(session: Session, actor: A
             TicketCategory.OTHER, "Another"
         ),
         Action.TICKET_READ: lambda p: TicketService(session, p).get(ticket.id),
+        Action.CHAT_USE: lambda p: ChatService(session, p).get(chat.id),
+        Action.CHAT_DELETE: lambda p: ChatService(session, p).delete(chat.id),
         Action.ACCOUNT_MANAGE: lambda p: AccountService(session, p).change(account.id, None, False),
     }
 
@@ -199,6 +210,4 @@ def test_what_each_role_can_do_with_their_own_records(session: Session, actor: A
 
 
 def test_no_action_is_forgotten():
-    not_built_yet = {Action.CHAT_USE, Action.CHAT_DELETE}
-
-    assert set(SOMEONE_ELSES) | set(THEIR_OWN) == set(Action) - not_built_yet
+    assert set(SOMEONE_ELSES) | set(THEIR_OWN) == set(Action)

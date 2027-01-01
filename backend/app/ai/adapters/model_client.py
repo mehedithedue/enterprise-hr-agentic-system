@@ -12,7 +12,7 @@ from openai import OpenAI as ApiClient
 from openai import OpenAIError as ApiError
 from pydantic import BaseModel, ValidationError
 
-from app.ai.ports import AIError, Message, Reply
+from app.ai.ports import AIError, Message
 from app.settings import PROVIDERS, Settings, split_model
 
 log = logging.getLogger(__name__)
@@ -66,18 +66,26 @@ class ModelClient:
             raise AIError(f"{self.name} didn't fill in the form")
         return filled
 
-    def reply(self, messages: Sequence[Message]) -> Reply:
+    def write(self, messages: Sequence[Message]) -> Generator[str]:
+        started = False
         with self._errors_translated():
-            reply = self._with_a_working_key(
+            stream = self._with_a_working_key(
                 lambda client: client.chat.completions.create(
                     model=self._model,
                     messages=[{"role": m.role, "content": m.text} for m in messages],
+                    stream=True,
                 )
             )
-        text = reply.choices[0].message.content if reply.choices else None
-        if not text or not text.strip():
+            with stream:  # So that Stop also ends the work at the provider
+                for chunk in stream:
+                    piece = chunk.choices[0].delta.content if chunk.choices else None
+                    if not started:
+                        piece = (piece or "").lstrip()
+                    if piece:
+                        started = True
+                        yield piece
+        if not started:
             raise AIError(f"{self.name} gave an empty answer")
-        return Reply(text, self.name)
 
     def _with_a_working_key[T](self, ask: Callable[[ApiClient], T]) -> T:
         count, start = len(self._clients), self._working
