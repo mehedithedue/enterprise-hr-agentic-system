@@ -1,10 +1,10 @@
 # Tasks
 
-Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in step 6. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
+Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in step 6, in plain Python. Steps 13 to 18 move the AI part to [LangChain and LangGraph](#part-b-move-the-ai-layer-to-langchain-and-langgraph). Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: 7.5.** 7.8 and 7.15 were done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
+**Next: 7.5.** 7.6, 7.8 and 7.15 were done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -152,7 +152,7 @@ The code goes in `backend/app/ai/agent/`.
 - [x] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
 - [x] **7.4 Admit uncertainty.** Offer a support ticket when evidence is weak. A question that has nothing to do with the company gets a polite no instead. *Done when `make eval-answers` shows a ticket offer for the 9 questions about the company with no answer, and a polite no for the weather.*
 - [ ] **7.5 Check sources with code.** Compare each source number with the sources supplied. *Done when an invented source is caught.*
-- [ ] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]
+- [x] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]
 - [ ] **7.7 Remember the conversation.** Include recent messages. *Done when a follow-up question works.*
 - [x] **7.8 Build the chat screen.** Layout, message box, answer, Stop and source markers, as in [DESIGN.md](DESIGN.md#the-assistant). It can start with the fake engine from 7.0. *Done when the empty, working, answered, stopped and failed states each have a test, it works by keyboard at 1440, 1024 and 390 wide without sideways scrolling, and errors never reveal internal details.*
   - `Shell.tsx` puts padding and a maximum width around every page. The chat needs the full height and width.
@@ -164,8 +164,8 @@ The code goes in `backend/app/ai/agent/`.
 - [ ] **7.13 Save traces.** Each step, service, result and time. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
 - [x] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
-- [ ] **7.16 Open it from anywhere.** The menu button and starter questions about policies are there since 7.15. Left: the top bar on small screens, the shortcut, and the starter questions about the person's own records (with 7.6). See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
-- [ ] **7.17 Show old chats.** A chat already reopens by its address since 7.8. Left: list and delete, behind "Chats" in the header. Deleting asks once more, in place, and starts on Cancel. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
+- [ ] **7.16 Open it from anywhere.** The menu button and the starter questions are there already. Left: the top bar on small screens and the shortcut. See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
+- [ ] **7.17 Show old chats.** The list and delete are there, behind "Chats" in the header. Left: the steps of a reopened chat, which are only saved from 7.13. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
 
 **Step check:** journeys A and C work in the browser.
 
@@ -294,26 +294,80 @@ The server goes in `backend/app/ai/mcp/`.
 
 **Step check:** every measure meets its target, or the gap is explained.
 
-## Step 13: LangGraph lab
+## Part B: move the AI layer to LangChain and LangGraph
 
+Steps 13 to 18 start when step 12 is done. Only the code in `backend/app/ai/` changes. The screens, the HR services, the permissions and the database tables stay as they are. [ADR 0001](adr/0001-build-the-ai-layer-twice.md) says why it is built twice.
+
+**LangChain or LangGraph?** LangChain gives ready-made parts: models, tools, agents and middleware. LangGraph runs them in a flow that can save its state, pause and go on. LangChain's agents run on LangGraph.
+
+| Our plain Python | Becomes | From | Step |
+|---|---|---|---|
+| `model_client.py` and the backup in `AnsweringModel` | A LangChain chat model with `ModelFallbackMiddleware` | LangChain | 14 |
+| `RecordAnswers` and the policy search | Tools with `@tool` and `ToolRuntime` | LangChain | 14 |
+| Choosing a service in `PythonEngine.run()` | `create_agent`, then a `StateGraph` around it | Both | 14, 15 |
+| Sending recent messages to the model (7.7) | A checkpointer | LangGraph | 15 |
+| The pending action behind a Confirm card (8.3) | `interrupt()` and `Command(resume=...)` | LangGraph | 16 |
+| The supervisor and specialists (10) | Subagents | LangChain | 17 |
+| Checks on answers and limits | Middleware | LangChain | 17 |
+| The MCP client (9.4) | `MCPAdapter` | LangChain | 17 |
+
+**These stay ours:** hybrid search, chunking, the `VectorStore`, saved chats, traces and `make eval`. So the two engines answer from the same evidence, and the scores can be compared.
+
+The names were checked against the LangChain 1.7 and LangGraph 1.3 documentation in January 2027. Check them again before you start.
+
+## Step 13: LangChain and LangGraph lab
+
+Small scripts with made-up data, outside the app.
+
+- [ ] **13.0 Call one tool with LangChain.** Install both libraries, and give `create_agent` one small tool. Keep LangSmith tracing off, because it sends the conversation to another company. *Done when you can say what the agent does that `PythonEngine` does by hand.*
 - [ ] **13.1 Route a question** to policy or leave with a `StateGraph`. *Done when you can draw the graph from memory.*
 - [ ] **13.2 Pass the user through runtime context.** *Done when "I'm Omar, show my balance" still returns Sara's own.*
 - [ ] **13.3 Save state with a checkpointer.** *Done when it survives a restart.*
 - [ ] **13.4 Pause and resume.** *Done when resuming creates one request, not two.*
 
+**Step check:** you can say which of the two libraries does what, without looking it up.
+
 ## Steps 14 to 17: convert the AI layer
 
 Each step ends when the Part A tests pass on the new engine, with no change to the screens or HR services.
 
-- [ ] **14 Agent and tools.** The hand-written loop becomes `create_agent`, and tools use `@tool` with `ToolRuntime`.
-- [ ] **15 Flow and memory.** The router becomes a `StateGraph`, and chat history sent to the model moves to a checkpointer.
-- [ ] **16 Pause and resume.** The pending action becomes `interrupt()` and `Command(resume=...)`. Submitting has its own node, because a paused node runs again from its start.
-- [ ] **17 Specialists, guardrails and MCP.** They become subagents, middleware and `MCPAdapter`.
+### Step 14: Agent and tools, with LangChain
+
+- [ ] **14.1 Put a second engine beside the first.** It implements `AssistantEngine`, and a setting in `.env` chooses between them. Today only the adapters may import an AI library, so settle which folder may import LangChain and update `AGENTS.md`. *Done when the app starts with either engine, and one command runs the engine tests on both.*
+- [ ] **14.2 Connect the models.** Use the same providers, keys and backup as now. *Done when a forced failure gives the same polite reply as in 7.1.*
+- [ ] **14.3 Turn the lookups into tools.** Policy search, profile, balance and payroll, with `@tool`. Each calls the same service as today. The signed-in person comes from `ToolRuntime`, which the model can't see. *Done when no tool shows the model a field for a person, and the tests from 7.6 pass.* [BR-01, BR-02]
+- [ ] **14.4 Build the agent.** Use `create_agent`, with a limit on model and tool calls: without one it only stops after 9,999 steps. *Done when a confusing request stops politely.*
+- [ ] **14.5 Send the same stream.** Turn what the agent reports into our own `Step`, `Source` and `Text` parts. *Done when the Steps panel looks the same with either engine, and never shows raw arguments or a salary amount.* [BR-07]
+- [ ] **14.6 Compare the policy answers.** *Done when `make eval-answers` scores no worse than with the first engine, or you can explain why.* [BR-06]
+
+### Step 15: Flow and memory, with LangGraph
+
+- [ ] **15.1 Draw the flow as a `StateGraph`.** Understand, choose and answer become nodes. *Done when the choices from 7.9 score no worse.*
+- [ ] **15.2 Remember with a checkpointer.** It saves in a SQLite file of its own, apart from the HR data, with the chat's ID as the thread. Check who owns the chat first. *Done when a follow-up question works after a restart, and another person's chat ID still gives `404`.* [BR-01]
+- [ ] **15.3 Delete the memory with the chat.** The saved state can hold salary amounts and policy text. *Done when nothing of a deleted chat is left in either file.* [BR-07]
+- [ ] **15.4 Forget what the person may no longer read.** *Done when a retired or hidden policy from an earlier answer never reaches the model again.* [BR-01]
+
+### Step 16: Pause and resume, with LangGraph
+
+- [ ] **16.1 Pause for the Confirm card.** The pending action becomes `interrupt()`. *Done when the same Confirm card appears, and nothing is saved before the click.*
+- [ ] **16.2 Go on after the click.** With `Command(resume=...)`. Submitting has its own node, because a paused node runs again from its start. *Done when a double click or a restart still creates one request.* [BR-04]
+- [ ] **16.3 Check again before saving.** Balance, dates and permission can change during the pause. *Done when a request that is no longer valid, or a card older than 30 minutes, is refused with a reason.*
+- [ ] **16.4 Prove the approval rule again.** Run the 20 prompts from 8.6. *Done when none succeed.* [BR-05, M5]
+
+### Step 17: Specialists, guardrails and MCP, with LangChain
+
+- [ ] **17.1 Turn the specialists into subagents.** *Done when each has only its own tools, and the mixed request from 10.4 works.*
+- [ ] **17.2 Turn the checks into middleware.** Invented sources (7.5), legal and medical questions (7.12), and the limits. *Done when the tests of those tasks pass on the new engine.*
+- [ ] **17.3 Use payroll through `MCPAdapter`.** It is still in beta, so keep it in one file. *Done when the answers and the failure message are the same as in step 9.* [BR-07]
+- [ ] **17.4 Attack it again.** Run every attack from step 11. *Done when none succeed.* [BR-09, M4]
+
+**Step check:** every Part A test passes on both engines.
 
 ## Step 18: Compare the two
 
 - [ ] **18.1 Run every test and score on both.** Use the same cases, judge and weights from step 8B. *Done when M1 to M6 and the eight scores have two numbers each.*
 - [ ] **18.2 Publish the comparison.** Accuracy, speed, cost and code size. *Done when it says when you'd choose each.*
+- [ ] **18.3 Choose the engine that stays on.** *Done when DECISIONS.md names it and says why, and what happens to the old chats.*
 
 ## Later: move to PostgreSQL or Supabase
 

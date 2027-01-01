@@ -24,7 +24,6 @@ from app.ai.evals.workspace import save_report, temporary_policies
 from app.ai.rag.embedding.index import PolicyIndex
 from app.ai.setup import make_answering_model
 from app.services.permissions import Actor
-from app.services.policies import PolicyService
 from app.settings import load_settings
 
 AT_ONCE = 4  # Questions answered at the same time
@@ -70,7 +69,7 @@ def _ask(
     session: Session, index: PolicyIndex, model: AnsweringModel, question: PolicyQuestion
 ) -> Result:
     actor = Actor(uuid4(), uuid4(), "Evaluation", "evaluation@example.com", question.asked_by)
-    assistant = PythonEngine(model, PolicyService(session, actor, index))
+    assistant = PythonEngine(model, index, session, actor)
     parts = list(assistant.run(uuid4(), question.text))
     for part in parts:
         if isinstance(part, Step) and isinstance(part.facts, PolicySearch) and part.facts.limited:

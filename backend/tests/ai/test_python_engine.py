@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.ai.agent.answering import SORRY, AnsweringModel
 from app.ai.agent.engine import (
     Failed,
@@ -22,7 +23,6 @@ from app.ai.agent.policy_answers import NOT_FOUND
 from app.ai.agent.python_engine import UNRELATED, PythonEngine, Service, Understood
 from app.ai.rag.embedding.index import PolicyIndex
 from app.services.permissions import Actor
-from app.services.policies import PolicyService
 from tests.fakes import FakeLanguageModel
 
 Run = Callable[..., list[Part]]
@@ -42,8 +42,8 @@ def said(parts: list[Part]) -> list[Part]:
 @pytest.fixture
 def run(session: Session, actor: Callable[[str], Actor], index: PolicyIndex) -> Run:
     def as_sara(model: FakeLanguageModel, text: str = "Hi!") -> list[Part]:
-        policies = PolicyService(session, actor("sara"), index)
-        return list(PythonEngine(AnsweringModel(model), policies).run(CHAT, text))
+        engine = PythonEngine(AnsweringModel(model), index, session, actor("sara"))
+        return list(engine.run(CHAT, text))
 
     return as_sara
 
@@ -77,25 +77,6 @@ def test_a_fixed_sentence_is_not_shown_as_written_by_a_model(run: Run):
     assert {part.facts.tool for part in parts if isinstance(part, Step)} == {"understand_request"}
 
 
-@pytest.mark.parametrize(
-    ("service", "page"),
-    [
-        (Service.PROFILE, "Your profile"),
-        (Service.LEAVE_BALANCE, "My leave"),
-        (Service.PAYROLL, "Payroll"),
-    ],
-)
-def test_a_service_that_is_not_connected_points_to_its_page(run: Run, service: Service, page: str):
-    """Without the facts, a model would make them up. So it isn't even asked."""
-    model = model_that_chooses(service)
-
-    [answer] = said(run(model, "How many days can I carry over?"))
-
-    assert isinstance(answer, Text)
-    assert page in answer.text
-    assert model.asked_to_write == []
-
-
 def test_a_policy_question_searches_the_policies(run: Run):
     _, _, searching, found, answer, offer = run(
         model_that_chooses(Service.POLICIES), "Can I carry over leave?"
@@ -122,7 +103,7 @@ def test_the_message_is_data_and_not_part_of_the_instructions(run: Run):
 
     [(instructions, text)] = model.asked_to_fill_in
     assert attack not in instructions
-    assert json.loads(text) == {"message": attack}
+    assert json.loads(text) == {"today": clock.today().isoformat(), "message": attack}
 
 
 def test_it_is_polite_when_the_request_cannot_be_understood(run: Run):

@@ -1,22 +1,25 @@
 import { ArrowRight } from "lucide-react";
 
-// Ones it can answer today. Task 7.6 adds the person's own leave and payroll.
+import { useMe } from "../../api/queries";
+
 const STARTERS = [
-  "Can I carry unused leave into next year?",
-  "Do I need a doctor's note if I'm off for two days?",
-  "Will the company pay for a desk at home?",
+  { question: "How much annual leave do I have left?", needs: "leave_balance.read" },
+  { question: "Can I carry unused leave into next year?", needs: "policy.read" },
+  { question: "Show my latest payroll summary", needs: "payroll.read" },
 ];
 
 export function Welcome({ onAsk }: { onAsk: (text: string) => void }) {
+  const { data: me } = useMe();
+  const starters = STARTERS.filter(({ needs }) => me?.permissions.includes(needs));
   return (
     <div className="pt-[8vh]">
       <h2 className="text-3xl font-medium">What would you like to know?</h2>
       <p className="mt-3 text-ink-secondary">
-        I answer from the company's policies, and show you each step and where it says so. I can only
+        I answer from the company's policies and your own records, and show you each step. I can only
         look things up.
       </p>
       <ul aria-label="Questions to start with" className="mt-8 rounded-xl bg-card shadow-card">
-        {STARTERS.map((question) => (
+        {starters.map(({ question }) => (
           <li key={question} className="border-b border-line last:border-0">
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, History } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { LoadError, Loading } from "../../components/Messages";
 import { Answer } from "./Answer";
 import { type ChatMessage, stepsOf, textOf, useConversation } from "./chat";
+import { ChatsPanel } from "./ChatsPanel";
 import { MessageBox } from "./MessageBox";
 import { type Shown, StepsPanel } from "./StepsPanel";
 import { useFollow } from "./useFollow";
@@ -61,6 +62,9 @@ function Conversation({
   const { ref, onScroll, isFollowing, follow } = useFollow(messages);
   const [shown, setShown] = useState<Shown | null>(null);
   const opener = useRef<HTMLElement>(null);
+  const { chatId } = useParams();
+  const [listsChats, setListsChats] = useState(false); // In the place of the steps
+  const chatsButton = useRef<HTMLButtonElement>(null);
 
   const title = messages[0] ? textOf(messages[0]) : "New chat";
   const doing = isAnswering ? nowDoing(messages) : "";
@@ -81,6 +85,7 @@ function Conversation({
 
   function send(text: string) {
     follow();
+    setListsChats(false);
     setShown((now) => now && { byPerson: false }); // Back to the newest answer
     ask(text);
   }
@@ -96,7 +101,17 @@ function Conversation({
       <title>Assistant | HR Assistant</title>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center border-b border-line px-4 sm:px-8">
-          <h1 className="truncate font-medium">{title}</h1>
+          <h1 className="min-w-0 flex-1 truncate font-medium">{title}</h1>
+          <Button
+            ref={chatsButton}
+            look="quiet"
+            aria-expanded={listsChats}
+            onClick={() => setListsChats(!listsChats)}
+            className="-mr-3"
+          >
+            <History size={16} strokeWidth={1.5} aria-hidden />
+            Chats
+          </Button>
         </header>
 
         <section
@@ -127,6 +142,7 @@ function Conversation({
                   onOpen={(element, marker) => {
                     opener.current = element;
                     localStorage.removeItem(CLOSED);
+                    setListsChats(false);
                     setShown({ messageId: message.id, marker, byPerson: true });
                   }}
                 />
@@ -165,7 +181,17 @@ function Conversation({
         </div>
       </div>
 
-      {shown && (
+      {listsChats && (
+        <ChatsPanel
+          openId={chatId}
+          onClose={() => {
+            setListsChats(false);
+            chatsButton.current?.focus();
+          }}
+          onDeletedOpen={() => navigate("/assistant", { replace: true })}
+        />
+      )}
+      {shown && !listsChats && (
         <StepsPanel
           message={shownMessage}
           isWriting={isAnswering && (!shownMessage || shownMessage === newest)}

@@ -3,27 +3,15 @@
 import json
 import re
 from collections.abc import Generator, Sequence
-from contextlib import closing
 from uuid import uuid4
 
-from app.ai.agent.answering import AnsweringModel, WrittenBy
-from app.ai.agent.engine import (
-    Failed,
-    Part,
-    PolicySearch,
-    Problem,
-    Source,
-    Text,
-    TicketOffer,
-    Writing,
-)
-from app.ai.agent.steps import OpenStep, short_name
+from app.ai.agent.answering import AnsweringModel
+from app.ai.agent.engine import Part, PolicySearch, Source, Text, TicketOffer
+from app.ai.agent.steps import NO_ANSWER, OpenStep, short_name, written
 from app.ai.ports import Message
 from app.ai.rag.retrieval.hybrid_search import SearchMode
 from app.models import TicketCategory
 from app.services.policies import PolicyService, SectionText
-
-NO_ANSWER = "NO_ANSWER"  # What the model writes when the sections don't help
 
 # The same words whether a policy is hidden or doesn't exist. See docs/RULES.md.
 NOT_FOUND = (
@@ -88,40 +76,12 @@ class PolicyAnswers:
             Message("system", INSTRUCTIONS),
             Message("user", _evidence(question, sections)),
         ]
-        text = ""
-        held = ""  # Kept back while it can still turn out to be the code word
-        gave_up = False
-        name = None
-        step = OpenStep(Writing())
-        yield step.running
-        with closing(self._model.write(messages)) as parts:
-            for part in parts:
-                if isinstance(part, WrittenBy):
-                    name = short_name(part.model)
-                    continue
-                if isinstance(part, Failed):
-                    if held:
-                        yield Text(held)
-                    yield step.failed(Problem("unavailable"), model=name)
-                    yield part
-                    return
-                text += part.text
-                held += part.text
-                start = text.lstrip()
-                if start.startswith(NO_ANSWER):
-                    gave_up = True
-                    break
-                if not NO_ANSWER.startswith(start):
-                    yield Text(held)
-                    held = ""
-        if gave_up or not text.strip():
-            yield step.done(model=name, answered=False)
-            yield from _unsure(not_found)
+        text = yield from written(self._model, messages)
+        if text is None:
             return
-        if held:
-            yield Text(held)
-        yield step.done(model=name, answered=True)
-        if not markers_in(text) & set(range(1, len(sections) + 1)):
+        if not text:
+            yield from _unsure(not_found)
+        elif not markers_in(text) & set(range(1, len(sections) + 1)):
             yield from _unsure("\n\n" + UNSUPPORTED)
 
 

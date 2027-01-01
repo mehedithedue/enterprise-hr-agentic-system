@@ -5,8 +5,8 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app.ai.agent.answering import AnsweringModel
-from app.ai.agent.policy_answers import NO_ANSWER
 from app.ai.agent.python_engine import Service, Understood
+from app.ai.agent.steps import NO_ANSWER
 from app.ai.evals.policy_questions import Answer, PolicyQuestion
 from app.ai.evals.score_answers import Result, score, summary
 from app.ai.rag.embedding.index import PolicyIndex

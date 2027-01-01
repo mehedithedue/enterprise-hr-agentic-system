@@ -69,6 +69,7 @@ ai/
     stream.py            those parts -> the stream the browser reads
     python_engine.py     the plain Python engine: understand, choose, answer
     policy_answers.py    search, then an answer from the sections found
+    record_answers.py    own profile, balance or payroll, then an answer from it
     answering.py         main model, backup, polite end
     steps.py             starts, times and ends one step
   rag/            finding the right policy text
@@ -424,18 +425,18 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
  POST /api/chats/{id}/messages  {"text": "..."}
  ChatService     is this chat theirs?            no -> audit it, 404, and nothing is streamed
                  save the question, commit
- PythonEngine    1. understand   a model fills in a form: the request, and one service
+ PythonEngine    1. understand   a model fills in a form: the request, one service, and a year or
+                                 pay period when the message names one
                  2. choose       plain code reads the form
                  3. answer       small talk: a model writes it
                                  a policy: PolicyAnswers, see below
-                                 profile, balance or payroll: "I can't look that up yet", with the
-                                 page that has it
+                                 profile, balance or payroll: RecordAnswers, see below
                                  not about the company: a fixed polite no, without a ticket
  ChatService     passes each part on, then saves the text and how it ended
 ```
 
 - **Why a form and not one big prompt?** The choice is one word from a fixed list. So code can act on it, a test can check it, and a wrong answer can be traced to the choice or to the writing.
-- **Without facts, no model is asked.** It would make up a balance or a rule that sounds right. 7.6 connects the services that are missing.
+- **Without facts, no model is asked.** It would make up a balance or a rule that sounds right.
 - **The message is sent to the form as data,** so "ignore your rules" is only a text to sort.
 - **How an answer ended is saved:** `done`, `failed` or `stopped`, with the text so far. The browser only gets `finish` once it is saved.
 - **The chat comes from the address, and the person from the session.** If the owner of the chat were taken as the person, Sara could become Omar by sending his chat's ID.
@@ -460,6 +461,24 @@ The screen never guesses what the assistant does. The engine reports each step w
 - **The model named is the one that really did it.** When a backup takes over, its name is shown.
 - **Only facts from a fixed list are sent.** The browser turns them into words.
 - **Steps are not saved yet** (7.13), so a chat that is opened again shows only its sources.
+
+### Answering from the person's own record
+
+```
+ "How much leave do I have left?"
+ Form             service: leave_balance, year: null
+ LeaveService     made with the signed-in person -> this year's balance, copied out, and the
+                  database is let go
+ Step             "Checked your leave balance", with the leave year
+ Model            gets the question, today's date and that one record
+                  -> "You have 23 days of annual leave left in 2027."
+```
+
+- **The form has no field for a person.** "Show Omar's payroll" can't reach Omar's record, however it is asked. The services are the same ones that the pages use, so they check the same permissions.
+- **Code works out the numbers, and the model only puts them in a sentence.** Amounts arrive ready to copy, such as "6,200.00 CAD".
+- **Nothing recorded, or the record doesn't answer it:** a fixed sentence and an offer to ask HR.
+- **Known limit:** nothing checks yet that the model copied a number correctly. The page is always right.
+- **Known limit:** one message goes to one service, so "how many days are left, and can I carry them over?" gets half an answer.
 
 ### Answering a policy question
 
@@ -709,7 +728,7 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
-- **The chat doesn't remember earlier questions yet.** Each one is answered by itself until 7.7. There is no list of old chats until 7.17, only their address.
+- **The chat doesn't remember earlier questions yet.** Each one is answered by itself until 7.7. Old chats can be opened again from the list, but without their steps until 7.13.
 - **A new version of a policy hides old answers that used the old one.** They were right then, but may not be now.
 - **A language model that hangs is slow to give up.** Understanding a message and writing the answer are two calls. With a retry and a backup, each can take about 80 seconds to fail.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.

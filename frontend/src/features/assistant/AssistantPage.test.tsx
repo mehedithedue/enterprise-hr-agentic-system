@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -367,6 +367,135 @@ test("the menu starts a new chat, and Back returns to the old one", async () => 
   expect(await screen.findByText("The saved answer")).toBeVisible();
 });
 
+const CHATS = [
+  { id: "chat-1", title: "Can I carry over leave?", updated_at: "2027-01-12T15:05:00Z" },
+  { id: "chat-2", title: "Do I need a doctor's note?", updated_at: "2027-01-11T15:05:00Z" },
+];
+const CHAT_ROUTES = {
+  "GET /api/chats": { body: { items: CHATS, next_cursor: null } },
+  "GET /api/chats/chat-1": savedChat({
+    parts: [{ type: "text", text: "The saved answer" }],
+    status: "done",
+  }),
+};
+
+async function openChats(path = "/assistant", routes: Parameters<typeof fakeServer>[0] = CHAT_ROUTES) {
+  const page = open(path, routes);
+  const button = await screen.findByRole("button", { name: "Chats" });
+  await page.user.click(button);
+  const list = await screen.findByRole("complementary", { name: "Chats" });
+  return { ...page, button, list };
+}
+
+test("Chats lists the old chats, and one click opens one", async () => {
+  const { user, list } = await openChats();
+
+  const links = await within(list).findAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    expect.stringContaining("Can I carry over leave?"),
+    expect.stringContaining("Do I need a doctor's note?"),
+  ]);
+  expect(links[0]).toHaveTextContent("Jan 12, 2027");
+
+  await user.click(links[0]!);
+
+  expect(await screen.findByText("The saved answer")).toBeVisible();
+  expect(window.location.pathname).toBe("/assistant/chat-1");
+  expect(screen.queryByRole("complementary", { name: "Chats" })).not.toBeInTheDocument();
+});
+
+test("the list marks the chat that is open, and choosing it only closes the list", async () => {
+  const { user, list, calls } = await openChats("/assistant/chat-1");
+
+  const current = await within(list).findByRole("link", { current: "page" });
+  expect(current).toHaveTextContent("Can I carry over leave?");
+  await user.click(current);
+
+  expect(screen.queryByRole("complementary", { name: "Chats" })).not.toBeInTheDocument();
+  expect(screen.getByText("The saved answer")).toBeVisible();
+  expect(calls.filter(({ route }) => route === "GET /api/chats/chat-1")).toHaveLength(1);
+});
+
+test("Esc closes the list and goes back to its button", async () => {
+  const { user, button } = await openChats();
+
+  await user.keyboard("{Escape}");
+
+  expect(screen.queryByRole("complementary", { name: "Chats" })).not.toBeInTheDocument();
+  expect(button).toHaveFocus();
+});
+
+test("the list says so when there are no chats yet", async () => {
+  const { list } = await openChats("/assistant", { "GET /api/chats": { body: { items: [] } } });
+
+  expect(await within(list).findByText("No chats yet.")).toBeVisible();
+});
+
+test("a chat that just started is in the list", async () => {
+  const { user, routes } = await openChats("/assistant", {
+    "GET /api/chats": { body: { items: [] } },
+  });
+  routes["GET /api/chats"] = { body: { items: CHATS } };
+
+  await user.type(await messageBox(), `${QUESTION}{Enter}`);
+  expect(screen.queryByRole("complementary", { name: "Chats" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Chats" }));
+
+  const list = screen.getByRole("complementary", { name: "Chats" });
+  expect(await within(list).findByRole("link", { current: "page" })).toHaveTextContent(QUESTION);
+});
+
+test("deleting a chat asks once more, and starts on Cancel", async () => {
+  const { user, list, calls } = await openChats();
+  const trash = await within(list).findByRole("button", { name: "Delete Can I carry over leave?" });
+
+  await user.click(trash);
+  expect(within(list).getByRole("button", { name: "Cancel" })).toHaveFocus();
+  await user.keyboard("{Enter}");
+
+  expect(within(list).queryByRole("button", { name: "Yes, delete it" })).not.toBeInTheDocument();
+  expect(trash).toHaveFocus();
+  expect(calls.some(({ route }) => route.startsWith("DELETE"))).toBe(false);
+});
+
+test("a deleted chat leaves the list, and the open one stays", async () => {
+  const { user, list, routes, calls } = await openChats("/assistant/chat-1");
+  routes["DELETE /api/chats/chat-2"] = () => {
+    routes["GET /api/chats"] = { body: { items: CHATS.slice(0, 1) } };
+    return { status: 204 };
+  };
+
+  await user.click(await within(list).findByRole("button", { name: /^Delete Do I need/ }));
+  await user.click(within(list).getByRole("button", { name: "Yes, delete it" }));
+
+  await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(1));
+  expect(list).toHaveFocus(); // The button that had it is gone
+  expect(calls.filter(({ route }) => route === "DELETE /api/chats/chat-2")).toHaveLength(1);
+  expect(screen.getByText("The saved answer")).toBeVisible();
+});
+
+test("deleting the open chat starts a new one", async () => {
+  const { user, list, routes } = await openChats("/assistant/chat-1");
+  routes["DELETE /api/chats/chat-1"] = { status: 204 };
+
+  await user.click(await within(list).findByRole("button", { name: /^Delete Can I carry/ }));
+  await user.click(within(list).getByRole("button", { name: "Yes, delete it" }));
+
+  expect(await screen.findByText("What would you like to know?")).toBeVisible();
+  expect(window.location.pathname).toBe("/assistant");
+});
+
+test("a chat that could not be deleted stays, with the reason", async () => {
+  const { user, list, routes } = await openChats();
+  routes["DELETE /api/chats/chat-2"] = refusal(500, "internal_error", "Something went wrong.");
+
+  await user.click(await within(list).findByRole("button", { name: /^Delete Do I need/ }));
+  await user.click(within(list).getByRole("button", { name: "Yes, delete it" }));
+
+  expect(await within(list).findByRole("alert")).toHaveTextContent("Something went wrong.");
+  expect(within(list).getAllByRole("link")).toHaveLength(2);
+});
+
 test("the menu hides the assistant from someone who may not use it", async () => {
   open("/", {
     "GET /api/auth/me": { body: { ...sara, permissions: ["profile.read"] } },
@@ -461,6 +590,45 @@ test("a starter question is sent with one click", async () => {
   await waitFor(() => expect(calls.at(-1)?.route).toBe(SEND));
   expect(calls.at(-1)?.body).toEqual({ text: "Can I carry unused leave into next year?" });
   expect(screen.queryByText("What would you like to know?")).not.toBeInTheDocument();
+});
+
+test("the starter questions are only about what the person may see", async () => {
+  const questions = async () => {
+    const list = await screen.findByRole("list", { name: "Questions to start with" });
+    return within(list).getAllByRole("button").map((button) => button.textContent);
+  };
+  open();
+  expect(await questions()).toEqual([
+    "How much annual leave do I have left?",
+    "Can I carry unused leave into next year?",
+    "Show my latest payroll summary",
+  ]);
+  cleanup();
+
+  const permissions = sara.permissions.filter((name) => name !== "payroll.read");
+  open("/assistant", { "GET /api/auth/me": { body: { ...sara, permissions } } });
+  expect(await questions()).toHaveLength(2);
+});
+
+test("a lookup of the person's own record is a step, with its year or pay period", async () => {
+  atWidth(1440);
+  const { answer } = await ask();
+  const lookup = (id: string, tool: string, facts: object) => ({
+    type: "data-step",
+    id,
+    data: { tool, status: "done", duration_ms: 90, facts },
+  });
+
+  answer.send(
+    { type: "start" },
+    lookup("a", "get_leave_balance", { year: 2027 }),
+    lookup("b", "get_payroll_summary", { period: "2026-12" }),
+  );
+
+  await waitFor(() => expect(steps()).toHaveTextContent("Checked your leave balance"));
+  expect(steps()).toHaveTextContent("Leave year2027");
+  expect(steps()).toHaveTextContent("Looked up your payroll summary");
+  expect(steps()).toHaveTextContent("Pay period2026-12");
 });
 
 test("a smaller screen waits for the line under the answer", async () => {

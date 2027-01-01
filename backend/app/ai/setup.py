@@ -14,7 +14,6 @@ from app.ai.evals.judge import Judge
 from app.ai.ports import Embedder
 from app.ai.rag.embedding.index import PolicyIndex
 from app.services.permissions import Actor
-from app.services.policies import PolicyService
 from app.settings import LOCAL, Settings, split_model
 
 # An engine works for one signed-in person, so each request makes its own.
@@ -60,4 +59,4 @@ def make_answering_model(settings: Settings) -> AnsweringModel:
 
 def make_engine_factory(settings: Settings, index: PolicyIndex) -> NewEngine:
     model = make_answering_model(settings)
-    return lambda session, actor: PythonEngine(model, PolicyService(session, actor, index))
+    return lambda session, actor: PythonEngine(model, index, session, actor)

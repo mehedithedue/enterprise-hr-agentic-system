@@ -25,20 +25,42 @@ export function AskFirst({
     );
   }
   return (
+    <Confirm
+      warning={warning}
+      yes={yes}
+      busy={busy}
+      onYes={() => {
+        onYes();
+        setAsking(false);
+      }}
+      onCancel={() => setAsking(false)}
+    />
+  );
+}
+
+/** Only the question, for a screen that has its own button. */
+export function Confirm({
+  warning,
+  yes,
+  busy,
+  onYes,
+  onCancel,
+}: {
+  warning: string;
+  yes: string;
+  busy: boolean;
+  onYes: () => void;
+  onCancel: () => void;
+}) {
+  return (
     <div className="rounded-lg bg-raised p-3">
       <p className="text-sm">{warning}</p>
       <div className="mt-3 flex gap-2">
-        <Button
-          disabled={busy}
-          onClick={() => {
-            onYes();
-            setAsking(false);
-          }}
-        >
+        <Button disabled={busy} onClick={onYes}>
           {yes}
         </Button>
         {/* Focus starts here, so pressing Enter twice by accident changes nothing. */}
-        <Button look="quiet" autoFocus onClick={() => setAsking(false)}>
+        <Button look="quiet" autoFocus onClick={onCancel}>
           Cancel
         </Button>
       </div>

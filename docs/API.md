@@ -349,6 +349,7 @@ Both engines must send the same parts, so the screen never knows which one is ru
 - `understand_request` and `write_answer` are the two calls to a language model. They are steps too, so the panel shows everything that takes time. A fixed sentence, such as the polite no, has no `write_answer`.
 - `model` is the one that really did it, so it names the backup when that one took over.
 - `embedding_model` is the model that really compared the question, so it names the backup when that one took over. It is `null` when no model did.
+- `year` and `period` are checked first, so a step never repeats the person's own words. `period` is `null` until the latest summary is found, and stays `null` when there is none.
 - A salary amount is never in a step.
 - Searching for a private policy gives the same facts, counts and words as searching for one that doesn't exist.
 

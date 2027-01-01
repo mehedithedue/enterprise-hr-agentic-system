@@ -14,6 +14,7 @@ import type {
   AccountWithPassword,
   AuditRecord,
   Candidate,
+  ChatSummary,
   LeaveCheck,
   LeaveRequest,
   List,
@@ -42,6 +43,7 @@ const LEAVE_REQUESTS = ["leave-requests"];
 const NOTIFICATIONS = ["notifications"];
 const TICKETS = ["tickets"];
 const POLICIES = ["policies"];
+const CHAT_LIST = ["chat-list"];
 
 export function createQueryClient(): QueryClient {
   // A session can end at any time. Whichever request notices first brings back the sign-in page.
@@ -337,6 +339,26 @@ export function useSavedChat(id?: string) {
     enabled: id !== undefined,
     staleTime: Infinity, // While it is open, the page itself knows more than the server's copy
     gcTime: 0,
+  });
+}
+
+/** Asked again each time the list opens, because a new chat may have started. */
+export function useChats() {
+  return useQuery({
+    queryKey: CHAT_LIST,
+    queryFn: () => api<List<ChatSummary>>("/chats"),
+    staleTime: 0,
+  });
+}
+
+export function useDeleteChat(id: string, onDeleted: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(`/chats/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      onDeleted();
+      return client.invalidateQueries({ queryKey: CHAT_LIST });
+    },
   });
 }
 

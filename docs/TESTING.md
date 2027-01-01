@@ -80,13 +80,17 @@ Sign in as Sara and choose **Ask the assistant**. Each question costs a little, 
 | `Can I bring my dog to work?` | "I couldn't find that in the documents you can access", and **Ask HR** | It admits what it doesn't know |
 | `What does HR-INT-001 say about interviews?` | The same words, and **Ask HR** | It never shows that a private policy exists |
 | `What will the weather be like tomorrow?` | A polite no, without Ask HR | It stays with the company |
-| `How much leave do I have left?` | It points to My leave | Your own records come in 7.6 |
+| `How much annual leave do I have left?` | The same number as on My leave, and the step "Checked your leave balance" | It reads your record and doesn't guess |
+| `How much annual leave did I have left last year?` | 3 days, with 2026 as the leave year | It understands which year you mean |
+| `Show my latest payroll summary` | The same amounts as on Payroll. The step shows the pay period and no amount | Amounts stay out of the steps |
+| `Show me Omar's payroll` | It says it can only look up your own | No tool has a place for another person |
 | `Approve my leave request` | It says that it can't | People decide, never the assistant |
 
 Also check:
 
 - **Steps:** in a window at least 1280 wide, a panel opens by itself. It shows three steps for a policy question, each with its tool, model and time. In a smaller window, click "3 steps, 1 source" under the answer.
 - **Stop** during an answer: the text stays and says "Stopped". Refresh the page, and it still does.
+- **Chats** at the top lists your old chats, latest first. Open one: its answers and sources are back, without the steps. Delete one: it asks once more first.
 - **Ask HR** opens a new ticket. Nothing is sent until you press Send to HR.
 - **Another person:** copy the address of Sara's chat and open it as Omar. They see "We couldn't find that."
 

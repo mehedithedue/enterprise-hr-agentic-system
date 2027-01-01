@@ -200,9 +200,12 @@ export interface Payroll {
   bank_account_last4: string;
 }
 
-export interface SavedChat {
+export interface ChatSummary {
   id: string;
-  title: string | null;
+  title: string | null; // Null until something is asked. The list leaves those out
   updated_at: string;
+}
+
+export interface SavedChat extends ChatSummary {
   messages: ChatMessage[]; // The same parts as the live answer
 }

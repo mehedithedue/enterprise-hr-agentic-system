@@ -51,7 +51,7 @@ Steps 1 to 5 build a small HR app that works with no AI. From step 6 the assista
 
 ## Part B: LangChain and LangGraph
 
-13. **Lab.** *Check: four small scripts show routing, user context, saved state, and pause and resume.*
+13. **Lab.** *Check: small scripts show a tool call, routing, user context, saved state, and pause and resume.*
 14. **Agent and tools.** 15. **Flow and memory.** 16. **Pause and resume.** 17. **Specialists, guardrails and MCP.** *Check for each: the Part A tests still pass, with no change to the screens or HR services.*
 18. **Compare the two.** *Check: accuracy, speed, cost and code size are published.*
 

@@ -86,6 +86,7 @@ See [RULES.md](RULES.md#leave-request-statuses). It holds the only list of statu
 - **Managers don't see** a direct report's phone number or address.
 - **System administrators** manage accounts. They can't approve requests, and they see only their own payroll.
 - **Saved chats** can contain salary amounts. Only the owner can open a chat, and they can delete it. Logs and traces never store the amounts.
+- **The model gets one record of the person's own,** and only when they ask about it: the profile, one year's balance or one pay period, with the amounts. They go to the AI provider. That is fine for made-up data. A real company would first need an agreement with the provider, or a model of its own.
 - **A Confirm card expires** after 30 minutes.
 - **All people and records are invented** (section 9 of the specification).
 

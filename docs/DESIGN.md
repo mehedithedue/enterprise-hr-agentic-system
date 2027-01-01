@@ -84,7 +84,6 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
 ### Empty
 
 - One short heading, one line on what it can do, and three questions as plain rows. Clicking one sends it. A question is hidden when the person lacks its permission.
-  - Until 7.6 connects the person's own records, all three are about policies, so that each one gets an answer.
   - How much annual leave do I have left?
   - Can I carry unused leave into next year?
   - Show my latest payroll summary
@@ -98,7 +97,8 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
 - Send becomes Stop while it works. Stop keeps the text so far and marks it "Stopped". It never undoes something already saved. Leaving the page during an answer does the same.
 - The page follows new text only when the person is at the bottom. Otherwise it shows "Jump to latest".
 - Text from the model is untrusted: no raw HTML, no remote images, and no links except ones the app builds.
-- "Chats" in the header opens the old chats. There is no second sidebar. A chat is named after its first question, shortened.
+- "Chats" in the header opens the old chats in the place of Steps and Sources, latest first. There is no second sidebar. A chat is named after its first question, shortened, with the time it was last used. Choosing one, or asking something, closes the list.
+- Deleting a chat asks once more under its name, and starts on Cancel. Deleting the open one starts a new chat.
 - When the assistant isn't sure, a button "Ask HR" under the answer opens the new ticket form on the Support page, with the category filled in. Nothing is sent until the person sends the form.
 - An old answer that used a policy the person can no longer read becomes "This answer is no longer available", without its steps and sources. The line is the same whatever the reason.
 

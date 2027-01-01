@@ -23,7 +23,7 @@ export async function api<Result>(
     method = "GET",
     body,
     headers,
-  }: { method?: "GET" | "POST" | "PATCH"; body?: object | FormData; headers?: Record<string, string> } = {},
+  }: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: object | FormData; headers?: Record<string, string> } = {},
 ): Promise<Result> {
   // For a file, the browser writes the content type itself.
   const isForm = body instanceof FormData;
