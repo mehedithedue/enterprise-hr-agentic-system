@@ -57,6 +57,7 @@ Gemini, Groq, OpenAI and xAI are known. For another one that accepts OpenAI-styl
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app works today, without reading the code |
 | [docs/RULES.md](docs/RULES.md) | Who may do what, leave statuses, and the test for each business rule |
 | [docs/API.md](docs/API.md) | Routes, fields and errors |
+| [docs/TESTING.md](docs/TESTING.md) | Checking the app by hand, and a 5-minute demo |
 | [docs/DESIGN.md](docs/DESIGN.md) | How the screens should look and read |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Technology choices and leave rules |
 | [docs/PLAN.md](docs/PLAN.md) and [docs/TASKS.md](docs/TASKS.md) | The 18 steps and their tasks |

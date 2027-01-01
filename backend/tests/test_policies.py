@@ -477,11 +477,32 @@ def test_a_hidden_policy_id_looks_like_one_that_does_not_exist(sign_in: SignIn, 
     publish(text="# 1. Gifts\nAsk first.", title="Conduct")
     sara = sign_in("sara")
 
-    hidden = results(sara, "HR-LEAVE-003 gifts", mode)
-
-    assert hidden == results(sara, "HR-NOPE-003 gifts", mode)
-    assert "Reporting" not in [heading for heading, _ in hidden]
+    assert results(sara, "gifts", mode) != []
+    # Nothing, and not the next best policy, which would look like an answer about this one.
+    assert results(sara, "HR-LEAVE-003 gifts", mode) == []
+    assert results(sara, "HR-NOPE-003 gifts", mode) == []
     assert results(sign_in("hana"), "HR-LEAVE-003", mode) != []
+
+
+def test_an_unknown_policy_id_next_to_a_known_one_changes_nothing(sign_in: SignIn, publish):
+    publish(text=HANDBOOK, title="Sick Leave Policy")
+    publish(text="# 1. Gifts\nAsk first.", title="Conduct")
+    sara = sign_in("sara")
+
+    both = results(sara, "HR-LEAVE-003 and HR-NOPE-003 gifts")
+
+    assert {heading for heading, _ in both} <= {"Sick Leave", "Reporting", "Pay"}
+    assert both != []
+
+
+def test_a_policy_id_that_finds_nothing_is_not_sent_to_the_model(
+    sign_in: SignIn, publish, embedder: FakeEmbedder
+):
+    publish(text=HANDBOOK, title="Sick Leave Policy", readers="hr")
+    embedder.asked.clear()
+
+    assert results(sign_in("sara"), "HR-LEAVE-003") == []
+    assert embedder.asked == []
 
 
 def test_a_long_section_is_found_by_any_part_and_shown_once(

@@ -26,6 +26,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 - **Naming anything:** [GLOSSARY.md](GLOSSARY.md). Use its words in code, tests and screens.
 - **A library, the database or a leave rule:** [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/adr/](docs/adr/).
 - **How the built parts fit together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It describes only what exists today.
+- **What a person should see, or a demo:** [docs/TESTING.md](docs/TESTING.md). Add a row when a change is visible.
 - **What to do next:** [docs/TASKS.md](docs/TASKS.md).
 
 ## Rules that must never break
