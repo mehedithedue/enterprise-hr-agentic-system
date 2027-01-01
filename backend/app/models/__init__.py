@@ -5,7 +5,13 @@ from app.models.leave import Holiday, LeaveAllowance, LeaveRequest, LeaveStatus,
 from app.models.notifications import Notification
 from app.models.payroll import PayrollSummary
 from app.models.people import Account, Department, Employee, Role, SignInSession
-from app.models.policies import Policy, PolicyCategory, PolicySection, PolicyStatus, Readers
+from app.models.policies import (
+    Policy,
+    PolicyCategory,
+    PolicySection,
+    PolicyStatus,
+    Readers,
+)
 from app.models.tickets import Ticket, TicketCategory, TicketStatus
 
 __all__ = [

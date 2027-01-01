@@ -11,6 +11,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import clock
+from app.ai.rag.embedding.index import PolicyIndex
 from app.database import make_engine, migrate
 from app.main import create_app
 from app.models import Employee
@@ -21,6 +22,7 @@ from app.services.permissions import Actor
 from app.services.sign_in import AttemptLimiter
 from app.services.sign_in import sign_in as start_session
 from app.settings import Settings
+from tests.fakes import FakeEmbedder, FakeVectorStore
 
 SignIn = Callable[[str], TestClient]
 
@@ -63,8 +65,23 @@ def logins(session: Session, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 
 @pytest.fixture
-def app(url: str, logins: dict[str, str]) -> FastAPI:
-    return create_app(Settings(_env_file=None, database_url=url))
+def embedder() -> FakeEmbedder:
+    return FakeEmbedder()
+
+
+@pytest.fixture
+def vectors() -> FakeVectorStore:
+    return FakeVectorStore()
+
+
+@pytest.fixture
+def index(embedder: FakeEmbedder, vectors: FakeVectorStore) -> PolicyIndex:
+    return PolicyIndex(embedder, vectors, cut_off=0.2)
+
+
+@pytest.fixture
+def app(url: str, logins: dict[str, str], index: PolicyIndex) -> FastAPI:
+    return create_app(Settings(_env_file=None, database_url=url), index)
 
 
 @pytest.fixture

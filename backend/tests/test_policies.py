@@ -1,5 +1,6 @@
 from collections.abc import Callable
-from uuid import uuid4
+from datetime import date
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,8 +8,13 @@ from httpx2 import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AuditRecord, AuditResult
+from app.ai.ports import Match
+from app.ai.rag.embedding.index import PolicyIndex
+from app.models import AuditRecord, AuditResult, Policy, PolicyCategory, Readers
+from app.services.permissions import Actor
+from app.services.policies import PolicyService
 from tests.conftest import SignIn
+from tests.fakes import FakeEmbedder, FakeVectorStore
 from tests.pdfs import make_pdf
 
 POLICIES = "/api/policies"
@@ -81,13 +87,17 @@ def test_a_published_policy_can_be_read_and_searched(sign_in: SignIn, publish):
     assert file.headers["content-type"] == "application/pdf"
     assert file.headers["cache-control"] == "no-store"
     hits = sara.get(f"{POLICIES}/search", params={"q": "Unused DAYS"}).json()["items"]
+    assert hits[0].pop("score") > hits[1].pop("score")  # Page 2 only has "days"
     assert hits == [
         {
             "policy": {"id": policy_id, "title": "Annual leave", "version": "1.0"},
+            "position": page,
+            "number": None,
+            "heading": f"Page {page}",
             "page": page,
-            "score": score,
+            "found_by": ["semantic", "keyword"],
         }
-        for page, score in [(3, 1.0), (2, 0.5)]  # Page 2 only has "days"
+        for page in (3, 2)
     ]
 
 
@@ -305,3 +315,191 @@ def test_the_readers_of_a_retired_policy_can_not_change(hana: TestClient, publis
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "invalid_status_change"
+
+
+def test_search_finds_the_same_meaning_in_other_words(sign_in: SignIn, publish):
+    publish(text="# 4. Carry-over\nUp to 5 unused vacation days move to next year.")
+
+    hits = sign_in("sara").get(f"{POLICIES}/search?q=leftover holidays").json()["items"]
+
+    assert [(hit["number"], hit["heading"]) for hit in hits] == [("4", "Carry-over")]
+
+
+def test_a_draft_is_never_sent_to_the_model(hana: TestClient, embedder: FakeEmbedder):
+    policy_id = add(hana).json()["id"]
+    assert embedder.asked == []
+
+    hana.post(f"{POLICIES}/{policy_id}/publish")
+
+    assert len(embedder.asked) == 3
+    assert embedder.asked[2].startswith("Annual leave\nPage 3\nCarry-over")
+
+
+def stored(vectors: FakeVectorStore) -> set[str]:
+    return {str(vector.group) for space in vectors.spaces.values() for vector in space.values()}
+
+
+def test_retiring_or_replacing_a_policy_removes_its_vectors(
+    hana: TestClient, publish, vectors: FakeVectorStore
+):
+    publish()
+    second = publish(version="2.0", text="Up to 8 unused days.")
+    assert stored(vectors) == {second}
+
+    hana.post(f"{POLICIES}/{second}/retire")
+
+    assert stored(vectors) == set()
+
+
+def test_leftover_vectors_of_a_retired_policy_are_never_found(
+    hana: TestClient, publish, vectors: FakeVectorStore
+):
+    policy_id = publish()
+    vectors.broken = True
+
+    assert hana.post(f"{POLICIES}/{policy_id}/retire").status_code == 200
+
+    vectors.broken = False
+    assert stored(vectors) == {policy_id}
+    assert found(hana, "unused days") == []
+
+
+def test_a_policy_made_private_during_the_search_is_not_shown(
+    session: Session, sign_in: SignIn, publish, vectors: FakeVectorStore, monkeypatch
+):
+    policy_id = publish()
+    sara = sign_in("sara")
+    search = vectors.search
+
+    def meanwhile(*args) -> list[Match]:
+        session.get_one(Policy, UUID(policy_id)).readers = Readers.HR
+        session.commit()
+        return search(*args)
+
+    monkeypatch.setattr(vectors, "search", meanwhile)
+
+    assert found(sara, "unused days") == []
+
+
+@pytest.mark.parametrize("part", ["embedder", "vectors"])
+def test_a_policy_stays_a_draft_when_the_model_or_the_store_is_down(
+    session: Session, hana: TestClient, request: pytest.FixtureRequest, part: str
+):
+    policy_id = add(hana).json()["id"]
+    request.getfixturevalue(part).broken = True
+
+    response = hana.post(f"{POLICIES}/{policy_id}/publish")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "search_unavailable"
+    assert titles(hana) == [("Annual leave", "1.0", "draft")]
+    assert session.scalars(select(AuditRecord).filter_by(action="policy.publish")).all() == []
+
+
+@pytest.mark.parametrize("part", ["embedder", "vectors"])
+def test_search_says_when_it_is_down(
+    sign_in: SignIn, publish, request: pytest.FixtureRequest, part: str
+):
+    publish()
+    request.getfixturevalue(part).broken = True
+
+    response = sign_in("sara").get(f"{POLICIES}/search?q=unused days")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "search_unavailable"
+
+
+def test_nothing_is_open_in_the_database_while_the_model_works(
+    session: Session, actor: Callable[[str], Actor]
+):
+    class Watching(FakeEmbedder):
+        def embed(self, texts: list[str]) -> list[list[float]]:
+            assert not session.in_transaction()
+            return super().embed(texts)
+
+    embedder = Watching()
+    policies = PolicyService(
+        session, actor("hana"), PolicyIndex(embedder, FakeVectorStore(), cut_off=0.2)
+    )
+    details = (PolicyCategory.LEAVE, "1.0", date(2027, 1, 1), Readers.EVERYONE, "a.pdf", PDF)
+    policies.publish(policies.create("Annual leave", *details).id)
+
+    assert policies.search("unused days")
+    assert len(embedder.asked) == 4
+
+
+def results(client: TestClient, question: str, mode: str = "hybrid") -> list[tuple[str, list]]:
+    answer = client.get(f"{POLICIES}/search", params={"q": question, "mode": mode})
+    assert answer.status_code == 200, answer.text
+    return [(hit["heading"], hit["found_by"]) for hit in answer.json()["items"]]
+
+
+HANDBOOK = (
+    "# Sick Leave\nPolicy ID: HR-LEAVE-003\n# 1. Reporting\nCall your boss.\n# 2. Pay\nIt is paid."
+)
+
+
+def test_each_kind_of_search_can_be_used_alone(sign_in: SignIn, publish):
+    publish(text=HANDBOOK, title="Sick Leave Policy")
+    sara = sign_in("sara")
+
+    assert results(sara, "call your boss", "semantic")[0] == ("Reporting", ["semantic"])
+    assert results(sara, "call your boss", "keyword") == [("Reporting", ["keyword"])]
+    assert results(sara, "call your boss", "metadata") == []
+    assert results(sara, "reporting", "metadata") == [("Reporting", ["metadata"])]
+    assert results(sara, "reporting")[0] == ("Reporting", ["semantic", "keyword", "metadata"])
+    assert sara.get(f"{POLICIES}/search?q=x&mode=magic").status_code == 422
+
+
+def test_naming_a_policy_and_section_puts_it_first(sign_in: SignIn, publish):
+    publish(text=HANDBOOK, title="Sick Leave Policy")
+    publish(text="# 2. Pay\nPay pay pay section.", title="Pay reviews")
+    sara = sign_in("sara")
+
+    hits = sara.get(f"{POLICIES}/search?q=HR-LEAVE-003 section 2 pay").json()["items"]
+
+    assert (hits[0]["policy"]["title"], hits[0]["heading"]) == ("Sick Leave Policy", "Pay")
+    assert {hit["policy"]["title"] for hit in hits} == {"Sick Leave Policy"}
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "semantic", "keyword", "metadata"])
+def test_a_hidden_policy_id_looks_like_one_that_does_not_exist(sign_in: SignIn, publish, mode: str):
+    publish(text=HANDBOOK, title="Sick Leave Policy", readers="hr")
+    publish(text="# 1. Gifts\nAsk first.", title="Conduct")
+    sara = sign_in("sara")
+
+    hidden = results(sara, "HR-LEAVE-003 gifts", mode)
+
+    assert hidden == results(sara, "HR-NOPE-003 gifts", mode)
+    assert "Reporting" not in [heading for heading, _ in hidden]
+    assert results(sign_in("hana"), "HR-LEAVE-003", mode) != []
+
+
+def test_a_long_section_is_found_by_any_part_and_shown_once(
+    sign_in: SignIn, publish, vectors: FakeVectorStore
+):
+    filler = "\n".join(f"Line {n} is about ordinary things at the office." for n in range(28))
+    publish(text=f"# 3. Office\n{filler}\nBicycles stay outside.\n{filler}"[:2400])
+
+    assert len(vectors.spaces["fake:model"]) > 1
+    assert [h for h, _ in results(sign_in("sara"), "bicycles outside", "semantic")] == ["Office"]
+
+
+def test_chunks_carry_metadata_but_not_text_status_or_readers(publish, vectors: FakeVectorStore):
+    policy_id = publish(text=HANDBOOK, title="Sick Leave Policy")
+
+    [vector] = [v for v in vectors.spaces["fake:model"].values() if v.metadata["heading"] == "Pay"]
+    section_id = vector.metadata.pop("section_id")
+
+    assert UUID(str(section_id))
+    assert str(vector.group) == policy_id
+    assert vector.metadata == {
+        "policy": "Sick Leave Policy",
+        "policy_code": "HR-LEAVE-003",
+        "category": "leave",
+        "version": "1.0",
+        "section": "2",
+        "heading": "Pay",
+        "page": 1,
+        "chunk": 1,
+    }

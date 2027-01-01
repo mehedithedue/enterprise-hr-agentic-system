@@ -4,6 +4,23 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
+**Next: 6.7 and 6.8, with 6.2. Then 6.13.**
+
+## Where the AI code goes
+
+HR rules stay in `backend/app/services/`. Everything for AI goes in `backend/app/ai/`. Create a folder with its first file, not before. [ARCHITECTURE.md](ARCHITECTURE.md) shows what exists today.
+
+| Work | Folder in `backend/app/ai/` | Tasks |
+|---|---|---|
+| Chunking, embedding and search | `rag/chunking/`, `rag/embedding/`, `rag/retrieval/` (exist) | Step 6 |
+| Re-ranking | `rag/retrieval/` | 6.13 |
+| Calling a chat model | `adapters/model_client.py` (exists), with its interface in `ports.py` | 7.1 |
+| The agent and its tools | `agent/` | Steps 7, 8 and 10 |
+| The 40 test questions, and the model as a judge | `evals/` | 6.7, 6.8 and step 8B |
+| MCP server | `mcp/` | Step 9 |
+
+A tool is a thin wrapper that calls one service, such as `LeaveService`. It holds no HR rule.
+
 ## Step 1: Settle the rules
 
 - [x] **1.1 Review the decisions.** Read DECISIONS.md, RULES.md and DESIGN.md, and change what you disagree with. *Done when nothing in it surprises you.*
@@ -102,23 +119,28 @@ No AI here. Step 8 uses withdraw and change dates.
 
 ## Step 6: Policy search, where AI starts
 
-Step 4 already stores, publishes and searches policies by keyword. This step splits the PDFs by section and adds search by meaning.
+Step 4 already stores, publishes and searches policies by keyword. This step splits the PDFs by section, adds search by meaning, and merges it with search by words and by metadata.
 
 - [x] **6.1 Collect the policies.** Twenty made-up Northstar policies in `policies/`, loaded by `make db`. The database says who can read each one. *Done when each has a title, version, effective date and readers.*
 - [ ] **6.2 Add difficult samples.** One outdated policy, one that conflicts, and one with a planted instruction. *Done when they are clearly marked as test files.*
 - [x] **6.3 Build safe upload.** Done early, in step 4: size limit, type check, and the PDF is stored in the database. *Done when a file named `../test.pdf` can't choose a path.*
-- [ ] **6.4 Read and split documents.** Split the PDFs by section, keeping the title, number and page. Join sections that continue on the next page, leave out page headers and footers, and keep table rows together. Step 4 saves one section for each page, and already refuses a scan. Compare the result with the PDF by eye for a few policies. *Done when a section that continues on the next page is one section, with its number and page.*
-- [ ] **6.5 Store embeddings.** Use the `PolicyIndex` interface, called from `PolicyService`. *Done when loading a file twice doesn't create copies.*
-- [ ] **6.6 Replace versions.** Publishing a new version retires the old one. *Done when search only returns approved, current text.* [BR-06]
-- [ ] **6.7 Write 40 test questions.** Include the expected section, and 10 with no answer. *Done when a second person has checked them.* [M1]
-- [ ] **6.8 Tune the search.** Choose the cut-off using those questions, and compare with the keyword search from step 4. *Done when both results are written down.*
-- [ ] **6.9 Limit search by readers.** Filter before ranking. *Done when Maya finds a `managers` policy and Sara gets nothing for the same question.* [BR-01]
-- [ ] **6.10 Index on publish.** Publishing a policy makes it searchable by meaning, and retiring it takes it out. *Done when an uploaded policy is found by the next search, with no restart.*
+- [x] **6.4 Read and split documents.** Split the PDFs by section, keeping the title, number and page. Join sections that continue on the next page, leave out page headers and footers, and keep table rows together. Step 4 saves one section for each page, and already refuses a scan. Compare the result with the PDF by eye for a few policies. *Done when a section that continues on the next page is one section, with its number and page.*
+- [x] **6.5 Store embeddings.** In Chroma, behind the `VectorStore` interface. `PolicyService` uses them through `PolicyIndex`. *Done when loading a file twice doesn't create copies.*
+- [x] **6.6 Replace versions.** Publishing a new version retires the old one. *Done when search only returns approved, current text.* [BR-06]
+- [ ] **6.7 Write 40 test questions.** In `backend/app/ai/evals/`. Include the expected section, and 10 with no answer. Include the ones that failed in the first try: "holidays I didn't take" (Carry-Over Rules), "I got the flu while on vacation" (Illness During Vacation), "physiotherapy" (found only by keyword), "Can I bring my dog to work?" (no answer), and a question with "leave" in another sense, such as "where do I leave my bike", because the keyword search takes it for leaving or time off. *Done when a second person has checked them.* [M1]
+- [ ] **6.8 Tune the search.** Choose the cut-off using those questions, and compare the `semantic`, `keyword`, `metadata` and `hybrid` modes. Choose how much each search counts in the merge, too. Today all three count the same, `CUT_OFF` is 0.3 and `ENOUGH_WORDS` is 0.5, all starting values. *Done when the results of all four modes are written down.*
+  - First try, with only 16 questions: the right section came first for 12 in hybrid, 13 in semantic, 8 in keyword and 4 in metadata. It was in the top 5 for 15, 14, 8 and 4. So hybrid is not clearly better yet.
+- [x] **6.9 Limit search by readers.** Filter before ranking. *Done when Maya finds a `managers` policy and Sara gets nothing for the same question.* [BR-01]
+- [x] **6.10 Index on publish.** Publishing a policy makes it searchable by meaning, and retiring it takes it out. *Done when an uploaded policy is found by the next search, with no restart.*
 - [x] **6.11 Add file upload to the Policies page.** Done early, in step 4. *Done when HR chooses the readers, then publishes.*
+- [x] **6.12 Add hybrid search.** Chunks with overlap and metadata, and three searches (semantic, keyword and metadata) merged by rank. *Done when each mode can be used alone, and a hidden policy's ID gives the same results as one that doesn't exist.* [BR-01]
+- [ ] **6.13 Try re-ranking.** After 6.8. A second model reads the best 20 or so sections together with the question, and sorts them again. Decide together which model, behind an interface in `ports.py`. It only ever gets sections the person may read. *Done when the 40 questions are scored with and without it, with the added time and cost, and the decision to keep it or not is in DECISIONS.md.*
 
 **Step check:** known questions find the right section, and unknown ones find nothing useful.
 
 ## Step 7: First assistant
+
+The code goes in `backend/app/ai/agent/`.
 
 - [ ] **7.0 Define `AssistantEngine`.** One way to send a message and one to answer a Confirm card. *Done when a fake engine can drive the chat screen.*
 - [ ] **7.1 Connect the language model.** Add a time limit, one retry and a backup model. *Done when a forced failure still gives a polite reply.*
@@ -157,7 +179,7 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 
 ## Step 8B: Judge the whole run
 
-A good final answer can hide a bad run: the wrong tool, a lucky guess or five calls where one was enough. This step scores everything between the question and the answer. It comes before MCP (9), specialists (10) and LangGraph (14 to 17), so each of them can be compared with the same scores.
+A good final answer can hide a bad run: the wrong tool, a lucky guess or five calls where one was enough. This step scores everything between the question and the answer. The code goes in `backend/app/ai/evals/`, next to the policy questions from 6.7. It comes before MCP (9), specialists (10) and LangGraph (14 to 17), so each of them can be compared with the same scores.
 
 **Code checks facts, and the judge checks meaning.** Code compares tool names, arguments, order and errors, because it is exact, free and gives the same result every time. A second model, the judge, gets the expected run, the actual trace and the results from code, then scores what needs reading.
 
@@ -220,6 +242,8 @@ One result, shortened. The tool names are examples:
 **Step check:** you can open one failed case and see which step went wrong, and why, without reading the code.
 
 ## Step 9: MCP service
+
+The server goes in `backend/app/ai/mcp/`.
 
 - [ ] **9.1 Learn the basics.** Read the current MCP documentation on servers, tools and login. *Done when you can explain each in one sentence.*
 - [ ] **9.2 Share payroll through MCP.** Read-only, and it calls `PayrollService`. The project owner writes this server by hand, with help and review. *Done when no rule is copied into the MCP code.* [BR-07]
@@ -288,7 +312,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 
 - [ ] **P.1** Run the full test suite against an empty PostgreSQL database.
 - [ ] **P.2** Copy the data, then compare row counts and leave balances.
-- [ ] **P.3** Add a pgvector version of `PolicyIndex` and run the 40 policy questions again.
+- [ ] **P.3** Add a pgvector adapter for `VectorStore`, run the tests in `tests/ai/test_vector_stores.py` on it, and run the 40 policy questions again.
 - [ ] **P.4** Replace the saved chat state with LangGraph's PostgreSQL version.
 - [ ] **P.5** Test two people deciding on the same request at the same time.
 - [ ] **P.6** For Supabase, choose which login to use and block direct access to private tables.

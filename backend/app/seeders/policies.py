@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Policy, PolicyCategory, PolicyStatus, Readers
-from app.services.policies import pages_of
+from app.services.policies import sections_of
 from app.settings import BACKEND
 
 POLICIES = BACKEND.parent / "policies"
@@ -82,5 +82,12 @@ def make_policy(file_name: str, title: str, category: PolicyCategory, readers: R
         status=PolicyStatus.PUBLISHED,
         file_name=file_name,
         pdf=pdf,
-        sections=pages_of(pdf),
+        sections=sections_of(pdf),
     )
+
+
+def split_policies(session: Session) -> None:
+    """Splits the PDF of every policy that has no sections."""
+    for policy in session.scalars(select(Policy).where(~Policy.sections.any())):
+        policy.sections = sections_of(policy.pdf)
+    session.commit()

@@ -1,0 +1,81 @@
+"""Calling a provider, with a made-up server in place of the real one."""
+
+import json
+import logging
+
+import httpx2
+import pytest
+from openai import OpenAI
+
+from app.ai.adapters.model_client import BATCH, ModelClient, connect
+from app.ai.ports import AIError
+from app.settings import Settings
+
+
+def model(answer) -> ModelClient:
+    http = httpx2.Client(transport=httpx2.MockTransport(answer))
+    client = OpenAI(api_key="secret-key", http_client=http, max_retries=0)
+    return ModelClient(client, "groq:some/model:v1")
+
+
+def reply(vectors: list[list[float]]) -> httpx2.Response:
+    data = [{"object": "embedding", "index": i, "embedding": v} for i, v in enumerate(vectors)]
+    usage = {"prompt_tokens": 1, "total_tokens": 1}
+    # Backwards, because only `index` promises the order.
+    body = {"object": "list", "model": "m", "data": data[::-1], "usage": usage}
+    return httpx2.Response(200, json=body)
+
+
+def test_long_lists_are_sent_in_batches_and_keep_their_order():
+    sizes = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        assert body["model"] == "some/model:v1"
+        sizes.append(len(body["input"]))
+        return reply([[float(text), 1.0] for text in body["input"]])
+
+    vectors = model(answer).embed([str(n) for n in range(BATCH + 1)])
+
+    assert [vector[0] for vector in vectors] == list(range(BATCH + 1))
+    assert sizes == [BATCH, 1]
+
+
+def test_an_answer_with_a_vector_missing_is_an_error():
+    with pytest.raises(AIError):
+        model(lambda _: reply([[1.0]])).embed(["one", "two"])
+
+
+@pytest.mark.parametrize("status", [400, 401, 429, 500])
+def test_a_failure_is_our_own_error_without_details(status: int, caplog):
+    def answer(_: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json={"error": {"message": "private text secret-key"}})
+
+    with caplog.at_level(logging.WARNING), pytest.raises(AIError) as failed:
+        model(answer).embed(["private text"])
+
+    assert str(status) in caplog.text
+    for hidden in ("private text", "secret-key"):
+        assert hidden not in caplog.text + str(failed.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "host"),
+    [
+        ("openai:some-model", "api.openai.com"),
+        ("gemini:some-model", "generativelanguage.googleapis.com"),
+        ("groq:some-model", "api.groq.com"),
+        ("xai:some-model", "api.x.ai"),
+    ],
+)
+def test_each_provider_gets_only_its_own_key(name: str, host: str, monkeypatch):
+    keys = {f"{p}_api_key": f"{p}-key" for p in ("openai", "gemini", "groq", "xai")}
+    made = {}
+    monkeypatch.setattr(
+        "app.ai.adapters.model_client.ApiClient", lambda **options: made.update(options)
+    )
+
+    connect(Settings(_env_file=None, **keys), name)
+
+    assert host in made["base_url"]
+    assert made["api_key"] == name.split(":")[0] + "-key"

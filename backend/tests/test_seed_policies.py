@@ -1,9 +1,17 @@
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Policy, PolicyCategory, PolicyStatus, Readers
-from app.seeders.policies import POLICIES, add_policies
+from app.ai.rag.embedding.index import PolicyIndex
+from app.ai.rag.embedding.reindex import make_searchable
+from app.models import (
+    Policy,
+    PolicyCategory,
+    PolicySection,
+    PolicyStatus,
+    Readers,
+)
+from app.seeders.policies import POLICIES, add_policies, split_policies
 from tests.conftest import SignIn
 
 
@@ -63,22 +71,26 @@ def test_each_person_opens_only_the_policies_meant_for_them(
     )
 
 
-def test_managers_can_read_about_termination_and_employees_can_not(
-    session: Session, sign_in: SignIn
+def test_managers_find_termination_and_employees_do_not(
+    session: Session, sign_in: SignIn, index: PolicyIndex
 ):
     add_policies(session)
+    make_searchable(session, index)
+    title = "Termination and Temporary Layoff Procedure"
 
-    found = {
-        name: sign_in(name).get("/api/policies/search?q=temporary layoff").json()["items"]
-        for name in ("sara", "maya")
-    }
+    def found(name: str) -> list[str]:
+        hits = sign_in(name).get("/api/policies/search?q=temporary layoff").json()["items"]
+        return [hit["policy"]["title"] for hit in hits]
 
-    assert found["sara"] == []
-    assert found["maya"][0]["policy"]["title"] == "Termination and Temporary Layoff Procedure"
+    assert title not in found("sara")
+    assert found("maya")[0] == title
 
 
-def test_the_database_decides_who_can_open_a_policy(session: Session, sign_in: SignIn):
+def test_the_database_decides_who_can_open_a_policy(
+    session: Session, sign_in: SignIn, index: PolicyIndex
+):
     add_policies(session)
+    make_searchable(session, index)
     title = "Termination and Temporary Layoff Procedure"
     policy = session.scalars(select(Policy).filter_by(title=title)).one()
     sara = sign_in("sara")
@@ -88,4 +100,16 @@ def test_the_database_decides_who_can_open_a_policy(session: Session, sign_in: S
     session.commit()
 
     assert sara.get(f"/api/policies/{policy.id}/file").status_code == 200
-    assert sara.get("/api/policies/search?q=temporary layoff").json()["items"] != []
+    hits = sara.get("/api/policies/search?q=temporary layoff").json()["items"]
+    assert hits[0]["policy"]["title"] == title
+
+
+def test_policies_from_before_sections_are_split_again(session: Session):
+    add_policies(session)
+    session.execute(delete(PolicySection))  # What the migration leaves behind
+    session.commit()
+
+    split_policies(session)
+    split_policies(session)
+
+    assert session.scalar(select(func.count(PolicySection.id))) == 185

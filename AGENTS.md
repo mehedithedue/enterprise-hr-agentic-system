@@ -11,7 +11,8 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 | Install everything | `make install` |
 | Create or update the database, people and demo logins | `make db` |
 | Create a migration after changing a model | `cd backend && uv run alembic revision --autogenerate -m "add x"`, then read it |
-| Start the API (8000) and the web app (5173) | `make dev` |
+| Start Chroma (8001), the API (8000) and the web app (5173) | `make dev` |
+| Make policies searchable again, while Chroma runs | `make index` |
 | Run every check | `make test` |
 | Run one frontend test | `cd frontend && npx vitest run src/App.test.tsx` |
 | Run one backend test | `cd backend && uv run pytest tests/test_health.py -q` |
@@ -53,6 +54,8 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 
 - **Permissions:** add an action to the table in `docs/RULES.md` and to `backend/app/services/permissions.py`, then call `authorize()` before changing anything.
 - **Python:** 3.13, type hints on every function, Pydantic models for input and output. Routes stay thin and services hold the rules. A service is a class created with the signed-in person, such as `ProfileService(session, actor)`, and its methods never take the current user.
+- **AI services:** services use the interfaces in `backend/app/ai/ports.py`. Only the adapters in `backend/app/ai/adapters/` import an AI library, and `setup.py` chooses them. Names and errors never mention a provider.
+- **Where code goes:** HR rules and permissions go in `backend/app/services/`. Everything for AI goes in `backend/app/ai/`, with one folder for each subject, such as `rag/`. Add a folder when its first file exists, not before.
 - **TypeScript:** strict, no `any`. Screens show fields from the API and never work out permissions or balances.
 - **Comments** explain why, not what.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat(leave): refuse overlapping requests`.

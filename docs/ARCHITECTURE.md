@@ -6,7 +6,7 @@ It is compared with the code and updated with every part we build.
 
 | Works now | Not built yet |
 |---|---|
-| Sign in, sign out, change password | Policy files and search by meaning (step 6) |
+| Sign in, sign out, change password | The 40 test questions, the limits they choose, and re-ranking (rest of step 6) |
 | Accounts screen for the system administrator | The assistant (7) |
 | Own profile, and changing own phone and address | Changing anything by chat (8) |
 | Own leave balance, latest payroll and year planner | |
@@ -16,10 +16,10 @@ It is compared with the code and updated with every part we build.
 | Notifications inside the app | |
 | The audit history, for HR and the system administrator | |
 | Support tickets, and HR's replies | |
-| Policies: HR adds and publishes them, everyone reads and searches | |
+| Policies: HR adds and publishes them, everyone reads them and searches by meaning, words and metadata | |
 | Permissions and audit history behind all of it | |
 
-There is **no AI in the app yet**.
+The only AI so far is in policy search: a model turns text into numbers, so that we can compare meanings. Nothing writes answers yet.
 
 ## The big picture
 
@@ -38,6 +38,10 @@ There is **no AI in the app yet**.
     |   4. Service     May they? What are the HR rules? Save it
     v
  SQLite: one file, backend/hr.db
+
+ Only policy search goes further, through backend/app/ai/:
+   Chroma, the vector database                 http://localhost:8001
+   an AI provider, over the internet
 ```
 
 Each layer has one job, and only talks to the next one:
@@ -47,7 +51,24 @@ Each layer has one job, and only talks to the next one:
 | **Screen** `frontend/src/features/` | Shows what the API returns | Works out a balance or a permission |
 | **Route** `backend/app/routes/` | Checks the shape of the input, calls one service, shapes the answer | Holds an HR rule |
 | **Service** `backend/app/services/` | Checks permission, applies the rules, saves, writes the audit record | Asks who the user is |
+| **RAG** `backend/app/ai/rag/` | Cuts policies into chunks, embeds them, and searches what the service hands it | Decides who may read what |
+| **AI adapter** `backend/app/ai/adapters/` | Talks to one outside AI product, in the shape of our own interface | Knows about people, policies or permissions |
 | **Model** `backend/app/models/` | Describes a table and the limits the database enforces | Knows about people or permissions |
+
+**Services are the fixed HR rules. Everything for AI is in `backend/app/ai/`:**
+
+```
+ai/
+  ports.py        our own interfaces: Embedder, VectorStore
+  setup.py        chooses the adapters
+  adapters/       one file for each outside product
+    model_client.py      the only place that calls a model
+    chroma_store.py
+  rag/            finding the right policy text
+    chunking/            PDF -> sections -> chunks with metadata
+    embedding/           chunks -> numbers in the vector database, and `make index`
+    retrieval/           semantic, keyword and metadata search, merged
+```
 
 **Why so strict?** Later the assistant and the MCP server will call the same services. If a rule lived in a screen or a route, they would walk around it.
 
@@ -303,18 +324,78 @@ The PDFs are in `policies/`, all in one folder. **Who can read a policy is saved
 
 **The PDF is stored in the database**, not in a folder. The only way to it is `GET /api/policies/{policy_id}/file`, which checks the readers first. Someone else's private PDF gives `404`, even with the right address.
 
-When a policy is added, the text of each page is saved for search. People only ever see the PDF. A scan has no text, so it is refused with a clear message.
+People only ever see the PDF. A scan has no text, so it is refused with a clear message.
 
-**Search has two steps, and the order matters:**
+### Making a policy searchable
 
 ```
- 1. FILTER   only published policies this person may read
- 2. COMPARE  count how many of the words each page has
+ HR adds a PDF      split it into sections, save them              (chunking/pdf_sections.py)
+ HR publishes it    cut long sections into chunks                   (chunking/chunks.py)
+                    title + heading + chunk -> model -> 1,536 numbers
+                    save the numbers in Chroma, then the new status (embedding/index.py)
+ HR retires it      save the new status, then delete the numbers
 ```
 
-Sara gets nothing from a managers' policy: no text, title or hint. **If we compared first and filtered after,** one forgotten filter would show it to her, and later to the model. Step 6 keeps step 1 and replaces step 2 with a comparison of meaning.
+**When does it embed?** Only at these moments:
 
-**What this search can't do:** it only knows words. "Unused days" finds the page about carry-over, but "holidays I didn't take" doesn't. It also points to a page and not to a section. Step 6 improves both.
+| Moment | What is embedded |
+|---|---|
+| HR publishes a policy | Its chunks |
+| `make index`, which `make dev` runs at the start | Chunks that are new or changed. This is how the 20 policies from `make db` get in |
+| Someone searches | The question, unless only keyword or metadata search is asked for |
+
+`make db` and uploading a draft split the PDF but never call a model. So a draft costs nothing and its text stays here.
+
+**One section is one piece.** Headings are found by their larger letters, or by bold letters with a number. A section that continues on the next page stays one section. Lines that repeat at the top or bottom of most pages are left out. A PDF without headings is split by page, and a section over 4,000 characters is cut into smaller ones.
+
+**A chunk is what we embed.** A section up to 1,200 characters is one chunk. A longer one is cut between lines, at the end of a sentence if possible, and each chunk repeats up to 150 characters of the one before. Search finds the chunk, but always returns the whole section, so nobody reads half a rule. None of the 20 policies has a section that long today.
+
+**Each chunk carries metadata** in Chroma: policy title, policy ID (such as `HR-LEAVE-001`), category, version, section number, heading, page and chunk number. Only facts that never change for a version. Status and readers do change, so they stay in the HR database.
+
+**The numbers** are called an embedding. Texts with a similar meaning get numbers that point in a similar direction, even when they share no words. The title and heading go in front, because "must be used by March 31" alone doesn't say what.
+
+### Changing the model or the vector database
+
+```
+ PolicyService     may they? which policies?
+   PolicyIndex     embed, store, compare, cut off      knows no product
+     Embedder      <- ModelClient         OpenAI, Gemini, Groq or xAI
+     VectorStore   <- ChromaVectorStore   pgvector could come next
+```
+
+`Embedder` and `VectorStore` are interfaces in `backend/app/ai/ports.py`. An **adapter** turns an outside product into that shape, and its errors into our own `AIError`. Only adapters import an AI library.
+
+| To change | Do this |
+|---|---|
+| The model or provider | Set `EMBEDDING_MODEL` and its key in `.env` |
+| The vector database | Write one adapter, and choose it in `backend/app/ai/setup.py` |
+
+See [ADR 0003](adr/0003-adapters-for-ai-services.md).
+
+**If the model or Chroma doesn't answer,** publishing stops with `503` and the policy stays a draft, so a published policy is always searchable. A draft is never sent to the provider. The text of every published policy is, also a private one, which is one more reason to use made-up data only.
+
+**`make index` embeds only what changed,** and `make dev` runs it at the start. A chunk's ID is made from its content, so new text, new metadata or another way of chunking is noticed, and only those policies are embedded again. It also clears what is left of retired policies. Each model has its own collection, because numbers from two models can't be compared.
+
+### Searching
+
+```
+ 1. FILTER   the HR database gives the sections this person may read
+             a policy ID in the question, such as HR-LEAVE-001, keeps only that policy
+ 2. SEARCH   semantic   Chroma compares meanings               "leftover time off"
+             keyword    BM25 counts words, rare ones count more  "physiotherapy"
+             metadata   headings, titles and policy IDs          "carry-over rules"
+ 3. MERGE    each search gives 1 / (60 + rank), added up (reciprocal rank fusion)
+             "section 4 of the code of conduct" goes straight to the top
+ 4. READ     the HR database applies the filter once more, and gives the best 5
+```
+
+Each search drops its weak matches before the merge: a similarity under 0.3, fewer than half of the words, or only a small part of a heading or title. **Otherwise every question would get 5 results,** because ranks say nothing about how good a match is. The searches are in `backend/app/ai/rag/retrieval/hybrid_search.py`. BM25 is built for each search, only from what this person may read, so it is never out of date and its statistics can't hint at a private policy.
+
+Sara gets nothing from a managers' policy: no text, title or hint. **If we compared first and filtered after,** one forgotten filter would show it to her, and later to the model.
+
+A result names the section, its policy and its page, and opens the PDF at that page.
+
+**What this search can't do yet.** In a first try with 16 questions, semantic search alone put the right section first more often than hybrid, and hybrid found one more in its top 5. "Holidays I didn't take" still misses Carry-Over Rules, and "Can I bring my dog to work?" still finds something. Task 6.8 measures all four modes with 40 questions, and chooses the limits and how much each search counts.
 
 ## Payroll
 
@@ -350,7 +431,7 @@ The code can only add records. The model refuses normal updates and deletes.
 | `notifications` | One short text for one person, read or unread | Notifications |
 | `tickets` | Questions for HR, their status and the reply | Support |
 | `policies` | Policy title, category, version, readers, status and the PDF | Policies |
-| `policy_sections` | The text of each page, for search | Policy search |
+| `policy_sections` | The number, heading, page and text of each section | Policy search |
 
 How they connect:
 
@@ -370,6 +451,8 @@ How they connect:
 ```
 
 **An employee and an account are different things.** An employee has HR records. An account lets them sign in. The made-up company has 12 employees, and 5 of them start with an account.
+
+**The vectors are not in this database.** They are in `backend/chroma/`, which holds no policy text and can be built again at any time.
 
 **The database is the last guard.** Even if a service has a bug, SQLite refuses leave that ends before it starts, an approver who is the requester, or an approved request with no decider.
 

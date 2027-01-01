@@ -72,6 +72,18 @@ _Avoid_: Audience, visibility, access level
 Reading a **Policy** file, splitting it into sections and making it searchable.
 _Avoid_: Import, indexing, training
 
+**Section**:
+One part of a **Policy** under its own heading. The piece that search finds.
+_Avoid_: Passage, page
+
+**Chunk**:
+The part of a **Section** that gets one **Embedding**. Most sections are one chunk.
+_Avoid_: Fragment, passage
+
+**Embedding**:
+The meaning of a **Chunk** or a question as a list of numbers, so that two can be compared.
+_Avoid_: Vector (outside the code that compares them), fingerprint
+
 **Source**:
 The **Policy** section that supports an answer.
 _Avoid_: Citation, reference

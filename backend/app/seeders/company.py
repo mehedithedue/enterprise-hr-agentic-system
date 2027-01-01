@@ -24,7 +24,7 @@ from app.models import (
     TicketStatus,
 )
 from app.seeders.demo_logins import set_up_demo_logins
-from app.seeders.policies import add_policies
+from app.seeders.policies import add_policies, split_policies
 from app.settings import load_settings
 
 NAMESPACE = UUID("6f1d3c1e-6a0b-4f0e-9a55-3f1f6f2b7c10")
@@ -230,5 +230,6 @@ if __name__ == "__main__":
     with Session(engine) as session:
         print(f"Database ready. Added {seed(session)} records.")
         print(f"Added {add_policies(session)} policies from policies/.")
+        split_policies(session)
         set_up_demo_logins(session)
         print("Demo sign-in details are in README.md.")

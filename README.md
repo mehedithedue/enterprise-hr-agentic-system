@@ -2,7 +2,7 @@
 
 An HR assistant that answers policy questions with sources, looks up your own records, and prepares leave requests. **People keep every decision:** the assistant has no way to approve anything.
 
-> **Status:** steps 1 to 5 of 18 are done. The HR app works without AI: leave from request to decision, payroll, policies as PDFs, support tickets, notifications, accounts and the audit history, all behind one set of permissions. Next comes step 6, where the AI starts.
+> **Status:** steps 1 to 5 of 18 are done, and step 6 is half done. The HR app works without AI: leave from request to decision, payroll, policies as PDFs, support tickets, notifications, accounts and the audit history, all behind one set of permissions. Policies can be searched by meaning, by words and by title or policy ID. Next come the 40 questions that measure that search.
 
 This is a learning project with made-up data only. Don't use it with real employee information.
 
@@ -14,11 +14,12 @@ This is a learning project with made-up data only. Don't use it with real employ
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), Node 22.12 or later, and `make`. `uv` installs Python 3.13 for you.
+You need [uv](https://docs.astral.sh/uv/), Node 22.12 or later, `make`, and an API key from OpenAI or [another provider](#use-another-ai-provider). `uv` installs Python 3.13 for you.
 
 ```bash
+cp .env.example .env   # then add your OPENAI_API_KEY
 make install
-make dev     # sets up the database, then open http://localhost:5173
+make dev     # sets up the database and starts Chroma, the API and the screens. Open http://localhost:5173
 make test    # tests, code style and type checks
 ```
 
@@ -36,7 +37,18 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 
 The password is public because the people are made up, so don't put this app on the internet with these accounts. If you change one of these passwords, `make db` or `make dev` puts it back.
 
-No API key is needed yet. From step 6, copy `.env.example` to `.env` and add yours.
+The key is for policy search. Without one, the app stops and says so. The tests never use it.
+
+### Use another AI provider
+
+Set the model and that provider's key in `.env`, then restart `make dev`:
+
+```bash
+EMBEDDING_MODEL=gemini:gemini-embedding-001
+GEMINI_API_KEY=...
+```
+
+Gemini, Groq, OpenAI and xAI are known. For another one that accepts OpenAI-style requests, add its address and key name in `backend/app/settings.py`. No other file changes. Only OpenAI has been tried with a real key so far.
 
 ## Documents
 

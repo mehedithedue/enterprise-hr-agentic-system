@@ -60,6 +60,7 @@ class PolicySection(HasId, Base):
     position: Mapped[int]
     number: Mapped[str | None] = mapped_column(String(20))
     heading: Mapped[str] = mapped_column(String(300))
+    page: Mapped[int]  # Where it starts
     text: Mapped[str] = mapped_column(Text)
 
     policy: Mapped[Policy] = relationship(back_populates="sections")

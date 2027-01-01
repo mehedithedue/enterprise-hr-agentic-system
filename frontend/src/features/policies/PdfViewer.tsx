@@ -11,10 +11,19 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-export default function PdfViewer({ url }: { url: string }) {
+export default function PdfViewer({ url, startPage }: { url: string; startPage: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [pages, setPages] = useState(0);
+  const target = useRef<HTMLDivElement>(null);
+  const drawn = useRef(new Set<number>());
+
+  /** Goes to the start page once, when the pages above it have their real height. */
+  function onDrawn(page: number) {
+    if (startPage === 1 || page > startPage || drawn.current.size === startPage) return;
+    drawn.current.add(page);
+    if (drawn.current.size === startPage) target.current?.scrollIntoView();
+  }
 
   useEffect(() => {
     const fit = () => setWidth(Math.min(box.current?.clientWidth ?? 0, 900));
@@ -33,13 +42,15 @@ export default function PdfViewer({ url }: { url: string }) {
         className="space-y-4"
       >
         {Array.from({ length: pages }, (_, index) => (
-          <Page
-            key={index}
-            pageNumber={index + 1}
-            width={width || undefined}
-            loading=""
-            className="w-fit overflow-hidden rounded-lg shadow-card"
-          />
+          <div key={index} ref={index + 1 === startPage ? target : undefined} className="scroll-mt-18 lg:scroll-mt-4">
+            <Page
+              pageNumber={index + 1}
+              width={width || undefined}
+              loading=""
+              onRenderSuccess={() => onDrawn(index + 1)}
+              className="w-fit overflow-hidden rounded-lg shadow-card"
+            />
+          </div>
         ))}
       </Document>
     </div>

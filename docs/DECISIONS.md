@@ -13,9 +13,15 @@ The course specification describes what the system should do and leaves the tech
 | Backend | Python 3.13, FastAPI | Typed, quick to test, and works well with streaming. `uv` installs the right Python. | Decided |
 | HR services | One class per area, created with the session and the signed-in person | Screens, assistant tools and the MCP server share the same rules, and no caller can name another user. See [PLAN.md](PLAN.md#service-classes) | Decided |
 | Assistant | Plain Python first, then LangChain and LangGraph | Shows what the framework does for us. See [ADR 0001](adr/0001-build-the-ai-layer-twice.md) | Decided |
-| Language model | OpenAI, called directly | Fewer layers while learning. The model name is a setting | Decided |
+| AI provider | A setting, written as `provider:model`. The `openai` library is the client for all of them, with another address and key | Gemini, Groq and xAI accept the same requests as OpenAI, so changing provider changes no code. Embeddings and chat get a setting each, because a provider can be good at one and not have the other | Decided |
+| AI libraries | No Pydantic AI or LiteLLM in Part A. Pydantic itself checks the settings | Pydantic AI would write the agent loop that we want to write by hand first. See [ADR 0001](adr/0001-build-the-ai-layer-twice.md) | Decided |
 | Adding policies | HR uploads a PDF and chooses who can read it | The permission is saved in the database, never in a folder or file name, so it can change without moving a file | Decided |
-| Policy search | Embeddings stored in the database, compared in Python | Fast enough for a small set of policies, with no extra service | Decided |
+| Vector database | Chroma, run as a local server | A real vector database to learn with, installed with Python. pgvector can replace it after a move to PostgreSQL. See [ADR 0003](adr/0003-adapters-for-ai-services.md) | Decided |
+| AI services | Behind our own interfaces, with one adapter each | A new provider or vector database changes one place | Decided |
+| Embedding model | `openai:text-embedding-3-small`, a setting | Made for general use and cheap. Step 6.8 can show whether a larger one is needed. After a change, `make index` embeds everything again, and the cut-off must be chosen again | Decided |
+| Splitting policies | By section. For embedding, a section over 1,200 characters is cut into chunks with 150 characters of overlap | Small chunks are found more exactly, and returning the whole section keeps a rule in one piece | Decided |
+| Policy search | Hybrid: semantic, keyword (BM25) and metadata, merged with reciprocal rank fusion | Each finds what the others miss. Task 6.8 chooses how much each counts | Decided |
+| When the embedding model or Chroma is down | Publishing is refused, and the policy stays a draft | Otherwise a published policy could be missing from search without anyone noticing | Decided |
 | Screens | React, TypeScript and Vite | The backend is Python, so no Node server is needed | Decided |
 | Styling | Tailwind CSS 4 with our own colours. See [DESIGN.md](DESIGN.md) | One small set of values for every screen | Decided |
 | Policies | A policy is a PDF, stored in the database next to its readers | One thing to manage. No public folder can leak it, and a copy of the database has everything | Decided |
@@ -33,7 +39,7 @@ The course specification describes what the system should do and leaves the tech
 4. Store times in UTC, money as whole cents, and IDs as UUIDs.
 5. Keep transactions short. SQLite allows only one writer at a time. Never call a language model inside one.
 6. Keep saved assistant state in its own file, separate from HR data.
-7. Put policy search behind one interface, `PolicyIndex`, so pgvector can replace it.
+7. Keep the vector database behind one interface, `VectorStore`, so pgvector can replace Chroma.
 
 **The move isn't a one-line change.** You will also copy the data, swap the search and saved-state parts, and run every test against PostgreSQL. With Supabase, also decide whether to keep your own login or use theirs.
 

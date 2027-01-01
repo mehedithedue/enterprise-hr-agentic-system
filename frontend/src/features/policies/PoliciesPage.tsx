@@ -25,11 +25,15 @@ function Results({ words }: { words: string }) {
   }
   return (
     <ul aria-label="Search results" className="rounded-xl bg-card shadow-card">
-      {data.items.map(({ policy, page }) => (
-        <li key={`${policy.id}-${page}`} className={row}>
-          <Link to={`/policies/${policy.id}`} className={link}>
-            {policy.title}, page {page}
+      {data.items.map(({ policy, position, number, heading, page }) => (
+        <li key={`${policy.id}-${position}`} className={row}>
+          <Link to={`/policies/${policy.id}?page=${page}`} className={link}>
+            {number && `${number}. `}
+            {heading}
           </Link>
+          <p className="mt-1 text-sm text-ink-secondary">
+            {policy.title}, page {page}
+          </p>
         </li>
       ))}
     </ul>

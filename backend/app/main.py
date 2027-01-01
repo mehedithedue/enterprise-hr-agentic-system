@@ -1,9 +1,11 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 
+from app.ai.rag.embedding.index import PolicyIndex
+from app.ai.setup import make_policy_index
 from app.database import make_engine
 from app.errors import AppError, add_error_handlers, to_response
 from app.routes import (
@@ -31,17 +33,18 @@ def from_our_own_site(request: Request) -> bool:
     return origin is None or urlsplit(origin).netloc == request.headers.get("host")
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, policy_index: PolicyIndex | None = None) -> FastAPI:
     engine = make_engine(settings.database_url, settings.database_busy_timeout_ms)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         yield
         engine.dispose()
 
     app = FastAPI(title="HR Assistant API", lifespan=lifespan)
     app.state.engine = engine
     app.state.limiter = AttemptLimiter()
+    app.state.policy_index = policy_index or make_policy_index(settings)
     add_error_handlers(app)
 
     @app.middleware("http")

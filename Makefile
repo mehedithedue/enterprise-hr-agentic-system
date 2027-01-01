@@ -1,4 +1,4 @@
-.PHONY: install db dev dev-backend dev-frontend test test-backend test-frontend
+.PHONY: install db index dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
 
 install:
 	cd backend && uv sync
@@ -8,11 +8,19 @@ install:
 db:
 	cd backend && uv run python -m app.seeders.company
 
-# Updates the database, then starts both parts. Press Ctrl+C to stop them.
-dev: db
-	$(MAKE) -j2 dev-backend dev-frontend
+# Makes published policies searchable by meaning. Needs Chroma, so `make dev` runs it too.
+index:
+	cd backend && uv run python -m app.ai.rag.embedding.reindex
 
-dev-backend:
+# Updates the database, then starts all three parts. Press Ctrl+C to stop them.
+dev: db
+	$(MAKE) -j3 dev-vectors dev-backend dev-frontend
+
+# Chroma, the vector database. Only this computer can reach it.
+dev-vectors:
+	cd backend && ANONYMIZED_TELEMETRY=False uv run chroma run --path chroma --host localhost --port 8001
+
+dev-backend: index
 	cd backend && uv run uvicorn app.main:app --reload --port 8000
 
 dev-frontend:

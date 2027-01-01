@@ -19,7 +19,10 @@ vi.mock("react-pdf", async () => {
       useEffect(() => onLoadSuccess({ numPages: 2 }), []);
       return <div data-testid={props.file}>{props.children}</div>;
     },
-    Page: ({ pageNumber }: { pageNumber: number }) => <p>PDF page {pageNumber}</p>,
+    Page: (props: { pageNumber: number; onRenderSuccess: () => void }) => {
+      useEffect(() => props.onRenderSuccess(), []);
+      return <p>PDF page {props.pageNumber}</p>;
+    },
   };
 });
 
@@ -55,11 +58,20 @@ test("opening a policy shows its PDF", async () => {
   expect(screen.queryByRole("button", { name: /retire/i })).not.toBeInTheDocument();
 });
 
-test("searching shows which policy and page to open", async () => {
+test("a search result opens the PDF at its page", async () => {
+  const scrolledTo: (string | null)[] = [];
+  // The test browser has no scrolling.
+  Element.prototype.scrollIntoView = function () {
+    scrolledTo.push(this.textContent);
+  };
   const hit = {
     policy: { id: "policy", title: "Annual leave", version: "1.0" },
+    position: 5,
+    number: "4",
+    heading: "Carry-Over Rules",
     page: 2,
-    score: 1,
+    score: 0.03,
+    found_by: ["semantic"],
   };
   fakeServer({ ...routes, "GET /api/policies/search?q=unused%20days%3F": list(hit) });
   await openPage();
@@ -67,7 +79,80 @@ test("searching shows which policy and page to open", async () => {
   await userEvent.type(screen.getByLabelText("Search policies"), "unused days?{Enter}");
 
   const results = within(await screen.findByRole("list", { name: "Search results" }));
-  expect(results.getByRole("link", { name: "Annual leave, page 2" })).toBeVisible();
+  expect(results.getByText("Annual leave, page 2")).toBeVisible();
+  await userEvent.click(results.getByRole("link", { name: "4. Carry-Over Rules" }));
+
+  expect(await screen.findByText("PDF page 2")).toBeVisible();
+  expect(scrolledTo).toEqual(["PDF page 2"]);
+  expect(screen.getByRole("link", { name: "Open annual-leave.pdf" })).toHaveAttribute(
+    "href",
+    "/api/policies/policy/file#page=2",
+  );
+});
+
+test("when search is down it says so at once, and can be tried again", async () => {
+  const search = "GET /api/policies/search?q=pension";
+  const down = "Policy search isn't working right now. Please try again in a few minutes.";
+  const { routes: answers, calls } = fakeServer({
+    ...routes,
+    [search]: refusal(503, "search_unavailable", down),
+  });
+  await openPage();
+
+  await userEvent.type(screen.getByLabelText("Search policies"), "pension{Enter}");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(down);
+  // The server already tried more than once.
+  expect(calls.filter((call) => call.route === search)).toHaveLength(1);
+  answers[search] = list();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(/we couldn't find that/i)).toBeVisible();
+});
+
+test("a policy stays a draft when it can't be made searchable", async () => {
+  const draft = { ...leavePolicy, status: "draft" };
+  const down = "Policy search isn't working right now.";
+  fakeServer({
+    ...asHana,
+    [LIST]: list(draft),
+    [ONE]: { body: draft },
+    "POST /api/policies/policy/publish": refusal(503, "search_unavailable", down),
+  });
+  await openPage();
+  await userEvent.click(await screen.findByRole("link", { name: "Annual leave" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Yes, publish it" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(down);
+  expect(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+});
+
+test("publishing shows that it is busy", async () => {
+  const draft = { ...leavePolicy, status: "draft" };
+  fakeServer({
+    ...asHana,
+    [LIST]: list(draft),
+    [ONE]: { body: draft },
+    "POST /api/policies/policy/publish": { body: { ...draft, status: "published" } },
+  });
+  await openPage();
+  await userEvent.click(await screen.findByRole("link", { name: "Annual leave" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  const answer = window.fetch;
+  let finish = () => {};
+  const waiting = new Promise<void>((resolve) => (finish = resolve));
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    await waiting;
+    return answer(...args);
+  });
+
+  await userEvent.click(screen.getByRole("button", { name: "Yes, publish it" }));
+
+  expect(await screen.findByText("Publishing and making it searchable")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+  finish();
+  expect(await screen.findByRole("button", { name: "Retire" })).toBeVisible();
 });
 
 test("a search that finds nothing says only that", async () => {

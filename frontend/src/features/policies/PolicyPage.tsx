@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { useChangeReaders, useMovePolicy, usePolicy } from "../../api/queries";
 import type { Me, Policy, Readers } from "../../api/types";
@@ -62,6 +62,13 @@ function ChangeReaders({ policy }: { policy: Policy }) {
 
 function PublishAndRetire({ policy }: { policy: Policy }) {
   const move = useMovePolicy(policy.id);
+  if (move.isPending) {
+    return (
+      <p role="status" className="text-sm text-ink-secondary">
+        {move.variables === "publish" ? "Publishing and making it searchable" : "Retiring"}
+      </p>
+    );
+  }
   return (
     <div className="space-y-2 empty:hidden">
       {policy.status === "draft" && (
@@ -102,6 +109,7 @@ function Manage({ me, policy }: { me: Me; policy: Policy }) {
 
 export function PolicyPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
+  const page = Number(useSearchParams()[0].get("page")) || 1;
   const { data: policy, error, refetch } = usePolicy(id);
 
   return (
@@ -119,7 +127,7 @@ export function PolicyPage({ me }: { me: Me }) {
           <div className="mt-2 mb-8">
             {policy.can_open && (
               <a
-                href={`/api/policies/${policy.id}/file`}
+                href={`/api/policies/${policy.id}/file${page > 1 ? `#page=${page}` : ""}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-sm text-accent underline underline-offset-4"
@@ -132,7 +140,7 @@ export function PolicyPage({ me }: { me: Me }) {
             <div className="min-w-0 flex-1">
               {policy.can_open ? (
                 <Suspense fallback={<Loading what="the PDF" />}>
-                  <PdfViewer url={`/api/policies/${policy.id}/file`} />
+                  <PdfViewer url={`/api/policies/${policy.id}/file`} startPage={page} />
                 </Suspense>
               ) : (
                 <p className="text-ink-secondary">You aren't one of this policy's readers.</p>

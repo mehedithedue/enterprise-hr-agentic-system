@@ -3,12 +3,13 @@ from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, Query, Request, Response, UploadFile
 from pydantic import Field
 
+from app.ai.rag.retrieval.hybrid_search import SearchMode
 from app.models import Policy, PolicyCategory, PolicyStatus, Readers
 from app.routes.dependencies import CurrentActor, Database, Input, Output
-from app.services.policies import MAX_PDF_BYTES, PolicyService
+from app.services.policies import MAX_PDF_BYTES, PolicyHit, PolicyService
 
 router = APIRouter(prefix="/api/policies", tags=["Policies"])
 
@@ -54,8 +55,12 @@ class PolicyName(Output):
 
 class PolicyHitOut(Output):
     policy: PolicyName
+    position: int
+    number: str | None
+    heading: str
     page: int
     score: float
+    found_by: list[SearchMode]
 
 
 class PolicyHits(Output):
@@ -63,8 +68,8 @@ class PolicyHits(Output):
     next_cursor: str | None = None
 
 
-def policy_service(session: Database, actor: CurrentActor) -> PolicyService:
-    return PolicyService(session, actor)
+def policy_service(request: Request, session: Database, actor: CurrentActor) -> PolicyService:
+    return PolicyService(session, actor, request.app.state.policy_index)
 
 
 Policies = Annotated[PolicyService, Depends(policy_service)]
@@ -75,6 +80,19 @@ def shown(policy: Policy, policies: PolicyService) -> PolicyOut:
     return PolicyOut(**details, can_open=policies.can_open(policy))
 
 
+def found(hit: PolicyHit) -> PolicyHitOut:
+    section = hit.section
+    return PolicyHitOut(
+        policy=PolicyName.model_validate(hit.policy),
+        position=section.position,
+        number=section.number,
+        heading=section.heading,
+        page=section.page,
+        score=hit.score,
+        found_by=[SearchMode(search) for search in hit.found_by],
+    )
+
+
 @router.get("")
 def get_policies(policies: Policies) -> PolicyList:
     return PolicyList(items=[shown(policy, policies) for policy in policies.list_all()])
@@ -82,9 +100,11 @@ def get_policies(policies: Policies) -> PolicyList:
 
 @router.get("/search")
 def search_policies(
-    policies: Policies, q: Annotated[str, Query(min_length=1, max_length=200)]
+    policies: Policies,
+    q: Annotated[str, Query(min_length=1, max_length=200)],
+    mode: SearchMode = SearchMode.HYBRID,
 ) -> PolicyHits:
-    return PolicyHits(items=[PolicyHitOut.model_validate(hit) for hit in policies.search(q)])
+    return PolicyHits(items=[found(hit) for hit in policies.search(q, mode)])
 
 
 @router.get("/{policy_id}")

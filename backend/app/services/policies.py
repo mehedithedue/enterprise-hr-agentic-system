@@ -4,9 +4,13 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import ColumnElement, select
+from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.ai.rag.chunking.chunks import chunks_of, code_of
+from app.ai.rag.chunking.pdf_sections import split_pdf
+from app.ai.rag.embedding.index import PolicyIndex
+from app.ai.rag.retrieval.hybrid_search import Candidate, Merged, SearchMode, hybrid_search
 from app.errors import AppError, invalid, not_found
 from app.models import (
     AuditResult,
@@ -18,34 +22,38 @@ from app.models import (
 )
 from app.services import audit
 from app.services.permissions import Action, Actor, Decision, Record, authorize, decide
-from app.services.policy_text import read_pages, share_found, words_in
 
-GOOD_MATCH = 0.5  # At least half of the words
-MAX_RESULTS = 10
+MAX_RESULTS = 5
 MAX_PDF_BYTES = 10 * 1024 * 1024
 
 
 @dataclass(frozen=True)
 class PolicyHit:
-    policy: Policy
-    page: int
+    section: PolicySection
     score: float
+    found_by: tuple[str, ...]  # The searches that found it
+
+    @property
+    def policy(self) -> Policy:
+        return self.section.policy
 
 
-def pages_of(pdf: bytes) -> list[PolicySection]:
-    """One section for each page. Step 6 splits by heading instead."""
+def sections_of(pdf: bytes) -> list[PolicySection]:
     return [
-        PolicySection(position=number, heading=f"Page {number}", text=text)
-        for number, text in enumerate(read_pages(pdf), start=1)
+        PolicySection(
+            position=position, number=s.number, heading=s.heading, page=s.page, text=s.text
+        )
+        for position, s in enumerate(split_pdf(pdf), start=1)
     ]
 
 
 class PolicyService:
     """Everything here is done as `actor`. No method takes the current user."""
 
-    def __init__(self, session: Session, actor: Actor) -> None:
+    def __init__(self, session: Session, actor: Actor, index: PolicyIndex) -> None:
         self._session = session
         self._actor = actor
+        self._index = index
 
     # Reading
 
@@ -54,9 +62,7 @@ class PolicyService:
         authorize(self._session, self._actor, Action.POLICY_READ)
         policies = select(Policy)
         if not self._can_change_readers():
-            policies = policies.where(
-                Policy.status == PolicyStatus.PUBLISHED, Policy.readers.in_(self._my_readers())
-            )
+            policies = policies.where(*self._may_find())
         return self._session.scalars(policies.order_by(Policy.title, Policy.version)).all()
 
     def get(self, policy_id: UUID) -> Policy:
@@ -76,21 +82,60 @@ class PolicyService:
     def _can_change_readers(self) -> bool:
         return decide(self._actor, Action.POLICY_CHANGE_READERS) is Decision.ALLOWED
 
-    def search(self, words: str) -> list[PolicyHit]:
-        """The pages with most of these words, best first. Only current text, even for HR."""
+    def search(self, question: str, mode: SearchMode = SearchMode.HYBRID) -> list[PolicyHit]:
+        """The sections that fit the question, best first. Only current text, even for HR."""
         authorize(self._session, self._actor, Action.POLICY_READ)
-        # Filtered here, before anything is compared, so a hidden policy can't leave a trace.
-        sections = self._session.scalars(
+        if not question.strip():
+            return []
+        candidates = self._candidates()
+        self._session.commit()  # Nothing stays open in the database while we wait for the model.
+        found = hybrid_search(question, candidates, self._index, mode, MAX_RESULTS)
+        return self._still_allowed(found)
+
+    def _candidates(self) -> list[Candidate]:
+        policies = self._session.scalars(
+            select(Policy)
+            .where(*self._may_find())
+            .options(selectinload(Policy.sections))
+            .order_by(Policy.title)
+        )
+        return [
+            Candidate(
+                section_id=section.id,
+                policy_id=policy.id,
+                title=policy.title,
+                code=code,
+                category=policy.category.value,
+                number=section.number,
+                heading=section.heading,
+                text=section.text,
+            )
+            for policy in policies
+            for code in [code_of(policy)]
+            for section in policy.sections
+        ]
+
+    def _still_allowed(self, found: Sequence[Merged]) -> list[PolicyHit]:
+        """Asked again, because a policy may have been retired or made private meanwhile."""
+        allowed = self._session.scalars(
             select(PolicySection)
             .join(PolicySection.policy)
-            .where(Policy.status == PolicyStatus.PUBLISHED, Policy.readers.in_(self._my_readers()))
+            .where(
+                PolicySection.id.in_([hit.candidate.section_id for hit in found]),
+                *self._may_find(),
+            )
             .options(joinedload(PolicySection.policy))
-            .order_by(Policy.title, PolicySection.position)
         )
-        wanted = words_in(words)
-        hits = [PolicyHit(s.policy, s.position, share_found(wanted, s.text)) for s in sections]
-        good = [hit for hit in hits if hit.score >= GOOD_MATCH]
-        return sorted(good, key=lambda hit: hit.score, reverse=True)[:MAX_RESULTS]
+        sections = {section.id: section for section in allowed}
+        return [
+            PolicyHit(sections[hit.candidate.section_id], hit.score, hit.found_by)
+            for hit in found
+            if hit.candidate.section_id in sections
+        ]
+
+    def _may_find(self) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+        """Filters before anything is compared, so a hidden policy can't leave a trace."""
+        return Policy.status == PolicyStatus.PUBLISHED, Policy.readers.in_(self._my_readers())
 
     def _my_readers(self) -> list[Readers]:
         """Which kinds of policy the actor may read, answered by the one permission function."""
@@ -122,7 +167,7 @@ class PolicyService:
         if len(pdf) > MAX_PDF_BYTES:
             raise invalid({"pdf": "Choose a PDF of at most 10 MB."})
         try:
-            pages = pages_of(pdf)
+            sections = sections_of(pdf)
         except ValueError as error:
             raise invalid({"pdf": str(error)}) from error
         same = select(Policy.id).where(Policy.title == title, Policy.version == version)
@@ -138,7 +183,7 @@ class PolicyService:
             status=PolicyStatus.DRAFT,
             file_name=re.split(r"[/\\]", file_name)[-1][-200:],
             pdf=pdf,
-            sections=pages,
+            sections=sections,
         )
         self._session.add(policy)
         self._session.flush()
@@ -147,19 +192,28 @@ class PolicyService:
         return policy
 
     def publish(self, policy_id: UUID) -> Policy:
-        """Makes it readable, and retires the version it replaces in the same step."""
+        """Makes it readable and searchable, and retires the version it replaces, all at once."""
         policy = self._authorized_policy(Action.POLICY_MANAGE, policy_id)
+        self._check_status(policy, {PolicyStatus.DRAFT})
+        chunks = chunks_of(policy)
+        self._session.commit()  # Nothing stays open in the database while we wait for the model.
+        self._index.add(chunks)
+        # Checked again, because someone else may have published or retired it meanwhile.
         self._move(policy, {PolicyStatus.DRAFT}, PolicyStatus.PUBLISHED)
         older = select(Policy).where(
             Policy.title == policy.title,
             Policy.status == PolicyStatus.PUBLISHED,
             Policy.id != policy.id,
         )
-        for replaced in self._session.scalars(older).all():
+        replaced_policies = self._session.scalars(older).all()
+        for replaced in replaced_policies:
             replaced.status = PolicyStatus.RETIRED
             self._audit(replaced, "policy.retire", f"replaced by version {policy.version}")
         self._audit(policy, "policy.publish", f"for {policy.readers}")
+        old_ids = [replaced.id for replaced in replaced_policies]
         self._session.commit()
+        for old_id in old_ids:
+            self._index.remove(old_id)
         return policy
 
     def retire(self, policy_id: UUID) -> Policy:
@@ -168,6 +222,7 @@ class PolicyService:
         self._move(policy, {PolicyStatus.DRAFT, PolicyStatus.PUBLISHED}, PolicyStatus.RETIRED)
         self._audit(policy, "policy.retire")
         self._session.commit()
+        self._index.remove(policy_id)
         return policy
 
     def change_readers(self, policy_id: UUID, readers: Readers) -> Policy:
@@ -184,10 +239,13 @@ class PolicyService:
         return policy
 
     def _move(self, policy: Policy, allowed_from: set[PolicyStatus], to: PolicyStatus) -> None:
-        if policy.status not in allowed_from:
+        self._check_status(policy, allowed_from)
+        policy.status = to
+
+    def _check_status(self, policy: Policy, allowed: set[PolicyStatus]) -> None:
+        if policy.status not in allowed:
             message = "This policy has already moved on. Reload the page to see it."
             raise AppError(409, "invalid_status_change", message)
-        policy.status = to
 
     def _authorized_policy(self, action: Action, policy_id: UUID) -> Policy:
         policy = self._session.get(Policy, policy_id)

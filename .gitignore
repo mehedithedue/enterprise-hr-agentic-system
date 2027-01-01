@@ -9,6 +9,7 @@ demo-logins.*
 *.db-shm
 *.db-wal
 uploads/
+backend/chroma/
 
 # Python
 .venv/

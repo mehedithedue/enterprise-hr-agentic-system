@@ -44,6 +44,7 @@ Every error has the same shape:
 | 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days`, `cannot_change` | A leave rule failed |
 | 429 | `too_many_attempts` | Too many requests or sign-in attempts |
 | 500 | `internal_error` | A bug. Details are only in the server log |
+| 503 | `search_unavailable` | Policy search can't reach its model or the vector database |
 | 503 | `assistant_unavailable` | The model or a service is down |
 
 ## Sign-in (step 3)
@@ -243,14 +244,14 @@ The approver gets a notification when leave is sent to them or withdrawn. The em
 
 An audit record has `id`, `at`, `actor`, `action`, `record_type`, `record_id`, `result` (`allowed`, `denied` or `failed`) and `reason`. No route changes or deletes one.
 
-## Policies (step 4, files and search by meaning in step 6)
+## Policies (step 4, search by meaning in step 6)
 
 | Route | Sends | Returns |
 |---|---|---|
 | `GET /api/policies` | Nothing | Published policies the person may read. HR and system administrators see all of them |
 | `GET /api/policies/{id}` | Nothing | Policy with its details, `file_name` and `can_open` |
 | `GET /api/policies/{id}/file` | Nothing | The PDF, for the same people who may read the policy |
-| `GET /api/policies/search?q=` | Nothing | Matching pages: `policy`, `page` and `score` |
+| `GET /api/policies/search?q=&mode=` | Nothing | Matching sections: `policy`, `position`, `number`, `heading`, `page`, `score` and `found_by` |
 | `POST /api/policies` | A form with `title`, `category`, `version`, `effective_date`, `readers` and the file `pdf` | Policy with status `draft` |
 | `PATCH /api/policies/{id}` | `readers` | Policy. HR and system administrators only |
 | `POST /api/policies/{id}/publish` | Nothing | Policy. Retires the older version |
@@ -258,7 +259,9 @@ An audit record has `id`, `at`, `actor`, `action`, `record_type`, `record_id`, `
 
 `category` is `leave`, `attendance`, `benefits`, `conduct`, `onboarding` or `other`. `pdf` can have 10 MB at most and must contain text, so a scan is refused.
 
-Search looks only at published policies the person may read, also for HR. `score` is the share of the words found, from 0 to 1, and pages with less than half of them are left out. `retired` is final, and its readers can't change.
+Search looks only at published policies the person may read, also for HR. It returns the 5 best sections, best first. `found_by` lists the searches that found a section: `semantic`, `keyword` or `metadata`. `mode` is one of those to use only that search, or `hybrid` (the default) for all three. `score` only orders the results: it comes from the ranks, so it doesn't say how sure the search is. `number` is `null` when the heading has none. `page` is where the section starts.
+
+Searching and publishing need the embedding model and the vector database. When one doesn't answer, both give `503` and a policy stays a draft. `retired` is final, and its readers can't change.
 
 `can_open` says whether this person may open the PDF. A system administrator sees the details of every policy, to change its readers, but gets `404` for the PDF unless they are one of them.
 

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.rag.embedding.index import PolicyIndex
 from app.errors import AppError, not_found
 from app.models import (
     Account,
@@ -120,7 +121,9 @@ def leave_attempts(session: Session, request_id: UUID, draft_id: UUID) -> dict[A
 
 
 @pytest.mark.parametrize("name", PEOPLE)
-def test_what_each_role_can_do_with_someone_elses_records(session: Session, actor: As, name: str):
+def test_what_each_role_can_do_with_someone_elses_records(
+    session: Session, actor: As, index: PolicyIndex, name: str
+):
     omar, hana = actor("omar"), actor("hana")
     request = session.scalars(select(LeaveRequest).filter_by(requester_id=omar.employee_id)).one()
     draft = LeaveService(session, omar).create(*DATES)
@@ -128,7 +131,7 @@ def test_what_each_role_can_do_with_someone_elses_records(session: Session, acto
     notifications.add(session, omar.employee_id, "A note")
     session.commit()
     note = NotificationService(session, omar).list_own()[0]
-    policies = PolicyService(session, hana)
+    policies = PolicyService(session, hana, index)
     details = ("1.0", date(2027, 1, 1), Readers.MANAGERS, "a.pdf", make_pdf("Some text"))
     published = policies.create("For managers", PolicyCategory.OTHER, *details).id
     policies.publish(published)
@@ -145,9 +148,9 @@ def test_what_each_role_can_do_with_someone_elses_records(session: Session, acto
         Action.TICKET_UPDATE: lambda p: TicketService(session, p).update(
             ticket.id, TicketStatus.RESOLVED
         ),
-        Action.POLICY_READ: lambda p: PolicyService(session, p).get_with_pdf(published),
-        Action.POLICY_MANAGE: lambda p: PolicyService(session, p).publish(drafted),
-        Action.POLICY_CHANGE_READERS: lambda p: PolicyService(session, p).change_readers(
+        Action.POLICY_READ: lambda p: PolicyService(session, p, index).get_with_pdf(published),
+        Action.POLICY_MANAGE: lambda p: PolicyService(session, p, index).publish(drafted),
+        Action.POLICY_CHANGE_READERS: lambda p: PolicyService(session, p, index).change_readers(
             published, Readers.HR
         ),
         Action.ACCOUNT_MANAGE: lambda p: AccountService(session, p).change(account.id, None, False),

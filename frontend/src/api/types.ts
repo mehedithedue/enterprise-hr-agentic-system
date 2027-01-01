@@ -176,8 +176,12 @@ export interface Policy {
 
 export interface PolicyHit {
   policy: { id: string; title: string; version: string };
+  position: number;
+  number: string | null;
+  heading: string;
   page: number;
   score: number;
+  found_by: ("semantic" | "keyword" | "metadata")[];
 }
 
 export interface Payroll {
