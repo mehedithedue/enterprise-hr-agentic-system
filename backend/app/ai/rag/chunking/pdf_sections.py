@@ -11,6 +11,9 @@ from pypdf.errors import PyPdfError
 
 MAX_SECTION = 4000  # Characters, about 1,000 tokens. Longer sections are cut between lines.
 NUMBERED = re.compile(r"(\d{1,2}(?:\.\d{1,2})+|\d{1,2}(?=[.)]))[.)]?\s+(.+)")
+POLICY_CODE = re.compile(r"\b[A-Z]{2,}(?:-[A-Z]{2,})+-\d+\b")  # Such as HR-LEAVE-001
+# Only a line of its own says which policy this is. Any other ID in the text is another policy.
+PRINTED_CODE = re.compile(rf"^Policy ID:\s*({POLICY_CODE.pattern})\s*$", re.I | re.M)
 # What is left of a list when its text is read separately: "•", "2." or "b)".
 LOOSE_MARK = re.compile(r"\W*|(?:\d{1,2}|[a-z])[.)]")
 
@@ -54,6 +57,12 @@ def split_pdf(pdf: bytes) -> list[TextSection]:
             sections += _make_sections(heading, under)
             heading, under = [line], []
     return sections + _make_sections(heading, under)
+
+
+def printed_code(first_section: str) -> str | None:
+    """The policy ID from a line such as "Policy ID: HR-LEAVE-001"."""
+    found = PRINTED_CODE.search(first_section)
+    return found[1].upper() if found else None
 
 
 def _read_lines(pdf: bytes) -> list[Line]:

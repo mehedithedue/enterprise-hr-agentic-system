@@ -7,8 +7,8 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.ai.rag.chunking.chunks import chunks_of, code_of
-from app.ai.rag.chunking.pdf_sections import split_pdf
+from app.ai.rag.chunking.chunks import chunks_of
+from app.ai.rag.chunking.pdf_sections import printed_code, split_pdf
 from app.ai.rag.embedding.index import PolicyIndex
 from app.ai.rag.retrieval.hybrid_search import Candidate, Merged, SearchMode, hybrid_search
 from app.errors import AppError, invalid, not_found
@@ -104,14 +104,13 @@ class PolicyService:
                 section_id=section.id,
                 policy_id=policy.id,
                 title=policy.title,
-                code=code,
+                code=policy.code,
                 category=policy.category.value,
                 number=section.number,
                 heading=section.heading,
                 text=section.text,
             )
             for policy in policies
-            for code in [code_of(policy)]
             for section in policy.sections
         ]
 
@@ -176,6 +175,7 @@ class PolicyService:
             raise AppError(409, "policy_exists", message, {"version": message})
         policy = Policy(
             title=title,
+            code=printed_code(sections[0].text),
             category=category,
             version=version,
             effective_date=effective_date,

@@ -1,6 +1,5 @@
 """Cuts a policy into the pieces that are embedded."""
 
-import re
 from dataclasses import dataclass
 from uuid import UUID, uuid5
 
@@ -9,8 +8,6 @@ from app.models import Policy, PolicySection
 
 CHUNK = 1200  # Characters. Small enough to be about one thing.
 OVERLAP = 150  # Repeated from the chunk before, so a rule at the cut is whole in one of them.
-
-POLICY_CODE = re.compile(r"\b[A-Z]{2,}(?:-[A-Z]{2,})+-\d+\b")  # Such as HR-LEAVE-001
 
 
 @dataclass(frozen=True)
@@ -25,12 +22,6 @@ def chunks_of(policy: Policy) -> list[Chunk]:
     return [chunk for section in policy.sections for chunk in _chunks_of(section, policy)]
 
 
-def code_of(policy: Policy) -> str:
-    """The ID printed above the first heading, or "" when there is none."""
-    found = POLICY_CODE.search(policy.sections[0].text) if policy.sections else None
-    return found.group() if found else ""
-
-
 def _chunks_of(section: PolicySection, policy: Policy) -> list[Chunk]:
     chunks = []
     for number, part in enumerate(split_into_chunks(section.text), start=1):
@@ -41,7 +32,7 @@ def _chunks_of(section: PolicySection, policy: Policy) -> list[Chunk]:
         # in the HR database.
         metadata: Metadata = {
             "policy": policy.title,
-            "policy_code": code_of(policy),
+            "policy_code": policy.code or "",
             "category": policy.category.value,
             "version": policy.version,
             "section": section.number or "",
@@ -85,8 +76,10 @@ def _last_line(lines: list[str], start: int) -> int:
 
 
 def _overlap_start(lines: list[str], start: int, end: int) -> int:
+    # Leaves room for the next line. Without it, a chunk could hold nothing but the overlap.
+    most = min(OVERLAP, CHUNK - 1 - len(lines[end]))
     length, overlap = -1, end
-    while overlap - 1 > start and length + 1 + len(lines[overlap - 1]) <= OVERLAP:
+    while overlap - 1 > start and length + 1 + len(lines[overlap - 1]) <= most:
         overlap -= 1
         length += 1 + len(lines[overlap])
     return overlap

@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.rag.chunking.pdf_sections import printed_code
 from app.models import Policy, PolicyCategory, PolicyStatus, Readers
 from app.services.policies import sections_of
 from app.settings import BACKEND
@@ -73,8 +74,10 @@ def add_policies(session: Session) -> int:
 
 def make_policy(file_name: str, title: str, category: PolicyCategory, readers: Readers) -> Policy:
     pdf = (POLICIES / file_name).read_bytes()
+    sections = sections_of(pdf)
     return Policy(
         title=title,
+        code=printed_code(sections[0].text),
         category=category,
         version="1.0",
         effective_date=date(2027, 1, 1),
@@ -82,7 +85,7 @@ def make_policy(file_name: str, title: str, category: PolicyCategory, readers: R
         status=PolicyStatus.PUBLISHED,
         file_name=file_name,
         pdf=pdf,
-        sections=sections_of(pdf),
+        sections=sections,
     )
 
 
@@ -90,4 +93,5 @@ def split_policies(session: Session) -> None:
     """Splits the PDF of every policy that has no sections."""
     for policy in session.scalars(select(Policy).where(~Policy.sections.any())):
         policy.sections = sections_of(policy.pdf)
+        policy.code = printed_code(policy.sections[0].text)
     session.commit()

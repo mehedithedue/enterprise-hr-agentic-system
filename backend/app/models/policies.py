@@ -34,6 +34,7 @@ class Policy(HasId, Base):
     __table_args__ = (UniqueConstraint("title", "version"),)
 
     title: Mapped[str] = mapped_column(String(200))
+    code: Mapped[str | None] = mapped_column(String(50))  # The policy ID printed in the PDF
     category: Mapped[PolicyCategory] = mapped_column(one_of(PolicyCategory, "category"))
     version: Mapped[str] = mapped_column(String(20))
     effective_date: Mapped[date]

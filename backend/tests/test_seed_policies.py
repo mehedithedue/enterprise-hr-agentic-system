@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.ai.rag.embedding.index import PolicyIndex
@@ -107,9 +107,13 @@ def test_the_database_decides_who_can_open_a_policy(
 def test_policies_from_before_sections_are_split_again(session: Session):
     add_policies(session)
     session.execute(delete(PolicySection))  # What the migration leaves behind
+    session.execute(update(Policy).values(code=None))
     session.commit()
 
     split_policies(session)
     split_policies(session)
 
     assert session.scalar(select(func.count(PolicySection.id))) == 185
+    codes = session.scalars(select(Policy.code)).all()
+    assert len(set(codes)) == 20
+    assert None not in codes

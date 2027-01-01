@@ -462,6 +462,15 @@ def test_naming_a_policy_and_section_puts_it_first(sign_in: SignIn, publish):
     assert {hit["policy"]["title"] for hit in hits} == {"Sick Leave Policy"}
 
 
+def test_a_policy_that_mentions_another_id_is_not_that_policy(sign_in: SignIn, publish):
+    publish(text=HANDBOOK, title="Sick Leave Policy")
+    publish(text="# 1. Parking\nRead this with HR-LEAVE-003.\nPay for a space.", title="Parking")
+
+    hits = sign_in("sara").get(f"{POLICIES}/search?q=HR-LEAVE-003 pay").json()["items"]
+
+    assert {hit["policy"]["title"] for hit in hits} == {"Sick Leave Policy"}
+
+
 @pytest.mark.parametrize("mode", ["hybrid", "semantic", "keyword", "metadata"])
 def test_a_hidden_policy_id_looks_like_one_that_does_not_exist(sign_in: SignIn, publish, mode: str):
     publish(text=HANDBOOK, title="Sick Leave Policy", readers="hr")

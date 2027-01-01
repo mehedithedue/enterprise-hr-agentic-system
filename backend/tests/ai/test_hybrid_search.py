@@ -54,6 +54,22 @@ def test_a_cut_prefers_the_end_of_a_sentence():
     assert split_into_chunks("\n".join(lines))[0].endswith("and it ends here.")
 
 
+def test_a_very_long_line_does_not_leave_a_chunk_of_only_overlap():
+    first, short, long = "x" * 1000, ["a" * 60, "b" * 60], "y" * (CHUNK - 10)
+
+    chunks = split_into_chunks("\n".join([first, *short, long, "End."]))
+
+    assert chunks == ["\n".join([first, *short]), f"{long}\nEnd."]
+
+
+def test_the_overlap_is_shorter_when_the_next_line_needs_the_room():
+    first, short, long = "x" * 1000, ["a" * 60, "b" * 60], "y" * (CHUNK - 100)
+
+    chunks = split_into_chunks("\n".join([first, *short, long]))
+
+    assert chunks == ["\n".join([first, *short]), f"{short[1]}\n{long}"]
+
+
 # Keywords
 
 
@@ -104,6 +120,27 @@ def test_equally_good_metadata_gets_the_same_rank():
     sections = [section("A"), section("B")]
 
     assert headings(by_metadata("sick leave", sections)) == [("A", 1), ("B", 1)]
+
+
+@pytest.mark.parametrize("category", ["leave", "benefits"])
+def test_a_category_in_the_question_puts_its_policies_first(category: str):
+    sections = [
+        section("Eligibility", title="Conduct", category="conduct"),
+        section("Eligibility", title="Rules", category=category),
+    ]
+
+    found = by_metadata(f"{category} eligibility", sections)
+
+    assert [(c.category, rank) for c, rank in found] == [(category, 1), ("conduct", 2)]
+
+
+def test_the_word_other_does_not_mean_the_category_other():
+    sections = [
+        section("Eligibility", title="Conduct", category="conduct"),
+        section("Eligibility", title="Rules", category="other"),
+    ]
+
+    assert [rank for _, rank in by_metadata("any other eligibility", sections)] == [1, 1]
 
 
 def test_a_policy_id_names_its_policy():

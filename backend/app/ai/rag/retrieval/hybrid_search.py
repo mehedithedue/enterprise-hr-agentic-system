@@ -13,8 +13,9 @@ from itertools import groupby
 from math import log
 from uuid import UUID
 
-from app.ai.rag.chunking.chunks import POLICY_CODE
+from app.ai.rag.chunking.pdf_sections import POLICY_CODE
 from app.ai.rag.embedding.index import PolicyIndex
+from app.models import PolicyCategory
 
 ENOUGH_WORDS = 0.5  # A match needs at least half of the words. Task 6.8 measures it.
 RRF_K = 60  # The usual value. Larger means that first place counts for less.
@@ -45,7 +46,7 @@ class Candidate:
     section_id: UUID
     policy_id: UUID
     title: str
-    code: str
+    code: str | None
     category: str
     number: str | None
     heading: str
@@ -133,7 +134,8 @@ def by_metadata(question: str, candidates: Sequence[Candidate]) -> Ranked:
         score += 2 * _share(candidate.heading, asked)
         score += _names(candidate.title, asked)
         if score:
-            score += 0.5 * (candidate.category in asked)  # Alone it would match whole policies
+            # Only a bonus, because alone it would match whole policies.
+            score += 0.5 * _is_about(candidate.category, asked)
         scores.append((candidate, score))
     return _rank(scores)
 
@@ -189,6 +191,11 @@ def _share(name: str, asked: set[str]) -> float:
 def _names(title: str, asked: set[str]) -> bool:
     words = set(words_of(title)) - NOT_A_NAME
     return bool(words) and words <= asked
+
+
+def _is_about(category: str, asked: set[str]) -> bool:
+    """ "Other" is where the rest goes, so that word in a question doesn't mean the category."""
+    return category != PolicyCategory.OTHER and set(words_of(category)) <= asked
 
 
 def words_of(text: str) -> list[str]:

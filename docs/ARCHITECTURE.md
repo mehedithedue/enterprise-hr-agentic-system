@@ -352,6 +352,8 @@ People only ever see the PDF. A scan has no text, so it is refused with a clear 
 
 **Each chunk carries metadata** in Chroma: policy title, policy ID (such as `HR-LEAVE-001`), category, version, section number, heading, page and chunk number. Only facts that never change for a version. Status and readers do change, so they stay in the HR database.
 
+**The policy ID comes from the PDF,** from a line of its own such as `Policy ID: HR-LEAVE-001` above the first heading, and is saved with the policy when it is added. An ID anywhere else in the text is only a mention of another policy. A PDF without that line has no policy ID, and is still found in every other way.
+
 **The numbers** are called an embedding. Texts with a similar meaning get numbers that point in a similar direction, even when they share no words. The title and heading go in front, because "must be used by March 31" alone doesn't say what.
 
 ### Changing the model or the vector database
@@ -430,7 +432,7 @@ The code can only add records. The model refuses normal updates and deletes.
 | `audit_records` | The audit history | Written by services, read on Audit history |
 | `notifications` | One short text for one person, read or unread | Notifications |
 | `tickets` | Questions for HR, their status and the reply | Support |
-| `policies` | Policy title, category, version, readers, status and the PDF | Policies |
+| `policies` | Policy title, policy ID, category, version, readers, status and the PDF | Policies |
 | `policy_sections` | The number, heading, page and text of each section | Policy search |
 
 How they connect:

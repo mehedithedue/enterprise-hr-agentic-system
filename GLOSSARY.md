@@ -64,6 +64,10 @@ _Avoid_: Message (that belongs to a chat), alert, email
 An HR document with a version and an effective date. Only a published one may be quoted.
 _Avoid_: Document, file, knowledge base article
 
+**Policy ID**:
+The code printed in a **Policy**, such as HR-LEAVE-001. Every version keeps it, and a policy can be without one.
+_Avoid_: Policy number, reference
+
 **Readers**:
 Who may read a **Policy**: everyone, managers, or HR.
 _Avoid_: Audience, visibility, access level
