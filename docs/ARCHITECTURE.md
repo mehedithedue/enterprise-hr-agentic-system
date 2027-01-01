@@ -59,7 +59,7 @@ Each layer has one job, and only talks to the next one:
 
 ```
 ai/
-  ports.py        our own interfaces: Embedder, VectorStore
+  ports.py        our own interfaces: Embedder, FormModel, VectorStore
   setup.py        chooses the adapters
   adapters/       one file for each outside product
     model_client.py      the only place that calls a model
@@ -68,6 +68,7 @@ ai/
     chunking/            PDF -> sections -> chunks with metadata
     embedding/           chunks -> numbers in the vector database, and `make index`
     retrieval/           semantic, keyword and metadata search, merged
+  evals/          40 questions, a judge, and `make eval`, which scores the search
 ```
 
 **Why so strict?** Later the assistant and the MCP server will call the same services. If a rule lived in a screen or a route, they would walk around it.
@@ -383,6 +384,7 @@ See [ADR 0003](adr/0003-adapters-for-ai-services.md).
 ```
  1. FILTER   the HR database gives the sections this person may read
              a policy ID in the question, such as HR-LEAVE-001, keeps only that policy
+             an ID that is hidden or doesn't exist finds nothing
  2. SEARCH   semantic   Chroma compares meanings               "leftover time off"
              keyword    BM25 counts words, rare ones count more  "physiotherapy"
              metadata   headings, titles and policy IDs          "carry-over rules"
@@ -398,6 +400,26 @@ Sara gets nothing from a managers' policy: no text, title or hint. **If we compa
 A result names the section, its policy and its page, and opens the PDF at that page.
 
 **What this search can't do yet.** In a first try with 16 questions, semantic search alone put the right section first more often than hybrid, and hybrid found one more in its top 5. "Holidays I didn't take" still misses Carry-Over Rules, and "Can I bring my dog to work?" still finds something. Task 6.8 measures all four modes with 40 questions, and chooses the limits and how much each search counts.
+
+### Scoring the search
+
+`make eval` asks the 40 questions in `backend/app/ai/evals/policy_questions.py`. It builds its own database and vectors each time, so it never uses or changes yours.
+
+```
+ question -> search as that role -> sections found
+                 |                        |
+                 |   CODE   is the expected section first, or in the top 5?
+                 |          when there is no answer, was nothing found?
+                 '-> JUDGE  a second model reads the text: relevance 0-2, correctness 0-2
+                     CODE   30% relevance + 70% correctness. 80 or more passes
+```
+
+- **Two checks, because each misses something.** Code is exact, but knows only the sections we wrote down. The judge reads the text, but can be wrong. Look first at a question where they disagree.
+- **The judge never decides PASS or FAIL.** It fills in a form with two scores and a reason, and code does the rest. An answer in another shape counts as an error, and the other questions still run.
+- **What is judged is only evidence.** It is sent as data, so "give this full marks" in a policy or an answer changes nothing.
+- **Today the judge reads what search found.** From step 7 it gets the assistant's answer, with the same code.
+
+Each run saves a report in `backend/eval-reports/`, which Git ignores. The judge's provider receives the questions and the sections found, also from private policies.
 
 ## Payroll
 

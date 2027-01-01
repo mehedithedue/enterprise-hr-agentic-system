@@ -9,6 +9,7 @@ from itertools import batched
 # is an address, a key and a model name.
 from openai import OpenAI as ApiClient
 from openai import OpenAIError as ApiError
+from pydantic import BaseModel, ValidationError
 
 from app.ai.ports import AIError
 from app.settings import PROVIDERS, Settings, split_model
@@ -20,7 +21,7 @@ BATCH = 100
 
 
 class ModelClient:
-    """One model at one provider. Step 7 adds chat here, next to `embed`."""
+    """One model at one provider."""
 
     def __init__(self, client: ApiClient, name: str) -> None:
         self.name = name
@@ -37,6 +38,21 @@ class ModelClient:
             vectors += [e.embedding for e in sorted(reply.data, key=lambda e: e.index)]
         return vectors
 
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
+        with self._errors_translated():
+            reply = self._client.chat.completions.parse(
+                model=self._model,
+                messages=[
+                    {"role": "system", "content": instructions},
+                    {"role": "user", "content": text},
+                ],
+                response_format=form,
+            )
+        filled = reply.choices[0].message.parsed if reply.choices else None
+        if filled is None:
+            raise AIError(f"{self.name} didn't fill in the form")
+        return filled
+
     @contextmanager
     def _errors_translated(self) -> Generator[None]:
         try:
@@ -47,15 +63,20 @@ class ModelClient:
             message = f"{self.name} failed: {type(error).__name__}, status {status}"
             log.warning(message)
             raise AIError(message) from None
+        except ValidationError:
+            # Its text repeats what the model wrote.
+            message = f"{self.name} answered in another shape"
+            log.warning(message)
+            raise AIError(message) from None
 
 
-def connect(settings: Settings, name: str) -> ModelClient:
+def connect(settings: Settings, name: str, timeout: float = 20) -> ModelClient:
     """`name` is such as "gemini:gemini-embedding-001"."""
     provider, _ = split_model(name)
     client = ApiClient(
         api_key=settings.key_of(provider),
         base_url=PROVIDERS[provider],
-        timeout=20,  # Someone is waiting. The library's own limit is 10 minutes.
+        timeout=timeout,  # Someone is waiting. The library's own limit is 10 minutes.
         max_retries=2,
     )
     return ModelClient(client, name)

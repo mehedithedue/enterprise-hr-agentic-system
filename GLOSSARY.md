@@ -88,6 +88,10 @@ _Avoid_: Fragment, passage
 The meaning of a **Chunk** or a question as a list of numbers, so that two can be compared.
 _Avoid_: Vector (outside the code that compares them), fingerprint
 
+**Judge**:
+The second model that scores an answer in `make eval`. It never decides PASS or FAIL.
+_Avoid_: Evaluator, grader
+
 **Source**:
 The **Policy** section that supports an answer.
 _Avoid_: Citation, reference

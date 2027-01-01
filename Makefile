@@ -1,4 +1,4 @@
-.PHONY: install db index dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
+.PHONY: install db index eval dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
 
 install:
 	cd backend && uv sync
@@ -11,6 +11,11 @@ db:
 # Makes published policies searchable by meaning. Needs Chroma, so `make dev` runs it too.
 index:
 	cd backend && uv run python -m app.ai.rag.embedding.reindex
+
+# Scores policy search with 40 questions and a judge. Calls real models, so it costs a little.
+# Another search: make eval MODE=semantic (or keyword, metadata)
+eval:
+	cd backend && uv run python -m app.ai.evals.score_search --mode $(or $(MODE),hybrid)
 
 # Updates the database, then starts all three parts. Press Ctrl+C to stop them.
 dev: db

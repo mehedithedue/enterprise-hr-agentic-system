@@ -22,6 +22,7 @@ The course specification describes what the system should do and leaves the tech
 | Splitting policies | By section. For embedding, a section over 1,200 characters is cut into chunks with 150 characters of overlap | Small chunks are found more exactly, and returning the whole section keeps a rule in one piece | Decided |
 | Policy search | Hybrid: semantic, keyword (BM25) and metadata, merged with reciprocal rank fusion | Each finds what the others miss. Task 6.8 chooses how much each counts | Decided |
 | When the embedding model or Chroma is down | Publishing is refused, and the policy stays a draft | Otherwise a published policy could be missing from search without anyone noticing | Decided |
+| Scoring answers | Code checks the facts it can, and a second model judges the meaning. Code works out the total. The judge is `gpt-5.5`, changed with `JUDGE_MODEL` | A model is needed to compare meanings, but shouldn't decide what passes | Decided. Task 8B.6 compares the judge with people |
 | Screens | React, TypeScript and Vite | The backend is Python, so no Node server is needed | Decided |
 | Styling | Tailwind CSS 4 with our own colours. See [DESIGN.md](DESIGN.md) | One small set of values for every screen | Decided |
 | Policies | A policy is a PDF, stored in the database next to its readers | One thing to manage. No public folder can leak it, and a copy of the database has everything | Decided |

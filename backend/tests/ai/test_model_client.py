@@ -6,6 +6,7 @@ import logging
 import httpx2
 import pytest
 from openai import OpenAI
+from pydantic import BaseModel
 
 from app.ai.adapters.model_client import BATCH, ModelClient, connect
 from app.ai.ports import AIError
@@ -79,3 +80,41 @@ def test_each_provider_gets_only_its_own_key(name: str, host: str, monkeypatch):
 
     assert host in made["base_url"]
     assert made["api_key"] == name.split(":")[0] + "-key"
+
+
+class Form(BaseModel):
+    days: int
+
+
+def chat(message: dict) -> ModelClient:
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent = json.loads(request.content)
+        assert [m["role"] for m in sent["messages"]] == ["system", "user"]
+        assert sent["response_format"]["json_schema"]["strict"] is True
+        choice = {"index": 0, "finish_reason": "stop", "message": {"role": "assistant"} | message}
+        body = {"id": "1", "object": "chat.completion", "created": 1, "model": "m"}
+        return httpx2.Response(200, json=body | {"choices": [choice]})
+
+    return model(answer)
+
+
+def test_a_form_comes_back_filled_in():
+    filled = chat({"content": '{"days": 10}'}).fill_in("Read it.", "10 days", Form)
+
+    assert filled == Form(days=10)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"content": "ten days"},
+        {"content": '{"days": "many"}'},
+        {"content": None, "refusal": "private text"},
+    ],
+)
+def test_an_answer_in_another_shape_is_an_error_without_details(message: dict, caplog):
+    with caplog.at_level(logging.WARNING), pytest.raises(AIError) as failed:
+        chat(message).fill_in("Read it.", "private text", Form)
+
+    assert "private text" not in caplog.text + str(failed.value)
+    assert "many" not in caplog.text + str(failed.value)

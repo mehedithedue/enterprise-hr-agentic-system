@@ -75,7 +75,7 @@ These aren't new bugs. Tasks 6.7 and 6.8 measure and tune them.
 | Do | You should see |
 |---|---|
 | Count the policies as each person | Sara 16, Maya 19, Hana 20, Alex 20 |
-| Search `HR-MGR-002` as Sara, then as Maya | Sara gets other policies and no hint. Maya gets the termination policy |
+| Search `HR-MGR-002` as Sara, then as Maya | Sara finds nothing. Maya gets the termination policy |
 | Search `how are complaints investigated` as Maya, then as Hana | Only Hana gets the Workplace Investigation Procedure |
 | As Maya, open the termination policy and copy its address. Open it as Sara | "We couldn't find that." Hana finds the refusal in Audit history |
 | As Alex, open the termination policy | The details and readers, but "You aren't one of this policy's readers." |
@@ -87,11 +87,11 @@ The same ID gives each person a different answer, because search only ever sees 
 | Search for | Sara | Maya | Hana | Alex |
 |---|---|---|---|---|
 | `HR-LEAVE-003`, for everyone | Sick leave | Sick leave | Sick leave | Sick leave |
-| `HR-LEAVE-002`, for managers | Other policies | **Team leave planning** | **Team leave planning** | Other policies |
-| `HR-INT-001`, only for HR | Other policies | Other policies | **Workplace investigations** | Other policies |
-| `HR-NOPE-001`, doesn't exist | Other policies | Other policies | Other policies | Other policies |
+| `HR-LEAVE-002`, for managers | Nothing | **Team leave planning** | **Team leave planning** | Nothing |
+| `HR-INT-001`, only for HR | Nothing | Nothing | **Workplace investigations** | Nothing |
+| `HR-NOPE-001`, doesn't exist | Nothing | Nothing | Nothing | Nothing |
 
-"Other policies" are weak matches on words like "HR". **The search doesn't return an empty list here,** and it gives no sign that a private policy exists. Only text that matches nothing, such as `zxcvb qwrty`, returns an empty list.
+"Nothing" is an empty list, and the screen says "We couldn't find that in the policies you can read." **A hidden ID and a made-up ID look the same,** so nobody learns which private policies exist.
 
 Other ways to write it:
 
@@ -99,8 +99,9 @@ Other ways to write it:
 |---|---|
 | `hr-leave-003` | The same as in capitals |
 | `HR-LEAVE-001 and HR-LEAVE-003` | Sections from those two policies only |
-| `What does HR-LEAVE-002 say about peak business periods?` | Maya: Peak Business Periods first. Sara: other policies |
-| `HR-INT-001 section 4` | Hana: Interviews first. Everyone else: other policies |
+| `HR-LEAVE-003 and HR-INT-001` | Sara: the sick leave policy only |
+| `What does HR-LEAVE-002 say about peak business periods?` | Maya: Peak Business Periods first. Sara: nothing |
+| `HR-INT-001 section 4` | Hana: Interviews first. Everyone else: nothing |
 | `HR-LEAVE-003 section 99` | The sick leave policy, but no section goes to the top on purpose |
 | `HR-LEAVE-003 what is the parking price` | The sick leave policy, although it has no answer |
 | `HR LEAVE 003`, without dashes | Mixed policies: it isn't read as an ID |
@@ -127,16 +128,18 @@ These are real results with the 20 policies from `make db` and the model `text-e
 | Question | Who | First result | Is it the right data? |
 |---|---|---|---|
 | What does HR-LEAVE-002 say about minimum team coverage? | Maya | HR-LEAVE-002, 2. Minimum Team Coverage | Yes |
-| | Sara | HR-LEAVE-004, the details at the top of Leaves of Absence | **No.** She can't read HR-LEAVE-002 |
+| | Sara | Nothing | She can't read HR-LEAVE-002 |
 | What does HR-INT-001 say about interviews? | Hana | HR-INT-001, its details. 4. Interviews is second | Yes, but the best section isn't first |
-| | Maya | HR-CON-004, 2. Fair Hiring: "At least 2 people interview each candidate" | **No.** That is about job interviews |
-| | Sara | The same as Maya | **No** |
+| | Maya and Sara | Nothing | They can't read HR-INT-001 |
+
+**Without the ID, search looks at everything the person may read.** So "how are interviews done?" can still give Sara the section on job interviews. Only naming a policy limits it.
 
 ### No data
 
 | Who | Question | Returns |
 |---|---|---|
 | Anyone | zxcvb qwrty | An empty list: `{"items": [], "next_cursor": null}` |
+| Anyone | What does HR-NOPE-001 say? | The same empty list. The question isn't even sent to the AI provider |
 
 To see the data yourself, sign in and open this address. It gives the policy, section and page. Open the PDF at that page for the text.
 
@@ -254,4 +257,4 @@ It builds the made-up company again, and sends the 20 policies to the AI provide
 - **Write what you should see,** not "works correctly".
 - **Try every new row once** before you save it.
 
-Later, 40 fixed questions will score the search (tasks 6.7 and 6.8), and `make eval` will score the assistant (step 8B). They measure quality over many questions. This file stays for what a person should see, and for demos.
+`make eval` scores the search over 40 fixed questions, with a second model as the judge. It takes about half a minute and costs a little. Step 8B adds the assistant to it. This file stays for what a person should see, and for demos.

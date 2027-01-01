@@ -10,6 +10,7 @@ demo-logins.*
 *.db-wal
 uploads/
 backend/chroma/
+backend/eval-reports/
 
 # Python
 .venv/

@@ -14,6 +14,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 | Start Chroma (8001), the API (8000) and the web app (5173) | `make dev` |
 | Make policies searchable again, while Chroma runs | `make index` |
 | Run every check | `make test` |
+| Score policy search with real models. Costs a little | `make eval`, or `make eval MODE=semantic` |
 | Run one frontend test | `cd frontend && npx vitest run src/App.test.tsx` |
 | Run one backend test | `cd backend && uv run pytest tests/test_health.py -q` |
 | Format the backend | `cd backend && uv run ruff format .` |

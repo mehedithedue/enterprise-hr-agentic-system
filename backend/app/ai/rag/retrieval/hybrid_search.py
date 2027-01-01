@@ -88,10 +88,14 @@ def hybrid_search(
     question: str, candidates: Sequence[Candidate], index: PolicyIndex, mode: SearchMode, limit: int
 ) -> list[Merged]:
     """The candidates that fit the question, best first. Asks the model, so it can be slow."""
-    # A policy ID in the question narrows the search. One that is hidden is never a candidate, so
-    # it does the same as one that doesn't exist: nothing.
-    if named := named_policies(question, candidates):
+    # A policy ID in the question narrows the search to that policy. One that is hidden is never a
+    # candidate, so it finds nothing, just like one that doesn't exist. Searching the other policies
+    # would give text that looks like an answer about this one.
+    if POLICY_CODE.search(question.upper()):
+        named = named_policies(question, candidates)
         candidates = [c for c in candidates if c.policy_id in named]
+        if not candidates:
+            return []
     results: dict[str, Ranked] = {}
     if mode in (SearchMode.SEMANTIC, SearchMode.HYBRID):
         results["semantic"] = by_meaning(question, candidates, index)

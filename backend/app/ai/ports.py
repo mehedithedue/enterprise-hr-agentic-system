@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from pydantic import BaseModel
+
 
 class AIError(Exception):
     """An AI service didn't do its work. Holds no details that came from outside."""
@@ -36,6 +38,16 @@ class Embedder(Protocol):
     name: str  # The provider and model. Vectors from different models can't be compared.
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
+
+
+class FormModel(Protocol):
+    """A language model that answers by filling in a form, so code can use the answer."""
+
+    name: str
+
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
+        """Raises AIError when the answer doesn't fit the form."""
+        ...
 
 
 class VectorStore(Protocol):

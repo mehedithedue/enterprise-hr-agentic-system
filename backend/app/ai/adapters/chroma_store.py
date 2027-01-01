@@ -89,6 +89,13 @@ class ChromaVectorStore:
             raise AIError(message) from None
 
 
+def temporary_chroma() -> ChromaVectorStore:
+    """In memory, and gone when the program ends."""
+    return ChromaVectorStore(
+        partial(chromadb.EphemeralClient, settings=ChromaSettings(anonymized_telemetry=False))
+    )
+
+
 def chroma_at(url: str) -> ChromaVectorStore:
     """Uses a Chroma server, because two programs can't safely share one Chroma folder."""
     address = urlsplit(url)

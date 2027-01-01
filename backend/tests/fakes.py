@@ -3,6 +3,8 @@ from math import hypot, sumprod
 from uuid import UUID
 from zlib import crc32
 
+from pydantic import BaseModel
+
 from app.ai.ports import AIError, Match, Vector
 from app.ai.rag.retrieval.hybrid_search import words_of
 
@@ -28,6 +30,23 @@ class FakeEmbedder:
         for word in words_of(text):
             vector[crc32(SAME_MEANING.get(word, word).encode()) % len(vector)] = 1.0
         return vector
+
+
+class FakeModel:
+    """Stands in for a model that fills in a form. It always gives the same answer."""
+
+    name = "fake:judge"
+
+    def __init__(self, answer: BaseModel, fails_on: str | None = None) -> None:
+        self._answer = answer
+        self._fails_on = fails_on
+        self.asked: list[tuple[str, str]] = []
+
+    def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
+        self.asked.append((instructions, text))
+        if self._fails_on and self._fails_on in text:
+            raise AIError("The fake is broken")
+        return form.model_validate(self._answer.model_dump())
 
 
 class FakeVectorStore:

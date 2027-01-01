@@ -73,3 +73,17 @@ def test_a_model_needs_a_known_provider(monkeypatch: pytest.MonkeyPatch, model: 
 
     with pytest.raises(SystemExit, match="EMBEDDING_MODEL: .*gemini, groq, openai, xai"):
         load_settings(env_file=None)
+
+
+def test_the_app_starts_without_a_key_for_the_judge(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("JUDGE_MODEL", "groq:some-model")
+
+    assert load_settings(env_file=None).judge_model == "groq:some-model"
+
+
+def test_the_judge_needs_a_known_provider_too(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("JUDGE_MODEL", "nobody:model")
+
+    with pytest.raises(SystemExit, match="JUDGE_MODEL"):
+        load_settings(env_file=None)

@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     chroma_url: str = Field(default="http://localhost:8001", pattern=r"^https?://[^/]+$")
     embedding_model: str = "openai:text-embedding-3-small"
+    judge_model: str = "openai:gpt-5.5"  # Only `make eval` uses it
 
     # Only the key of a provider that is used must be filled in.
     gemini_api_key: SecretStr = SecretStr("")
@@ -43,7 +44,7 @@ class Settings(BaseSettings):
         key: SecretStr = getattr(self, f"{provider}_api_key")
         return key.get_secret_value()
 
-    @field_validator("embedding_model")
+    @field_validator("embedding_model", "judge_model")
     @classmethod
     def has_known_provider(cls, model: str) -> str:
         provider, name = split_model(model)
