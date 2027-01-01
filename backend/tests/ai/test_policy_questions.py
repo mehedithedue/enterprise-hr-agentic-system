@@ -14,6 +14,9 @@ from app.services.permissions import Action, Actor, Decision, Record, decide
 def test_there_are_40_different_questions_and_10_have_no_answer():
     assert len({(q.text, q.asked_by) for q in QUESTIONS}) == len(QUESTIONS) == 40
     assert len([q for q in QUESTIONS if not q.answers]) == 10
+    assert [q.text for q in QUESTIONS if not q.about_company] == [
+        "What will the weather be like tomorrow?"
+    ]
 
 
 def test_every_expected_section_holds_the_fact_and_may_be_read(session: Session):

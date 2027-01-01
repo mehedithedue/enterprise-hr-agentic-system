@@ -21,6 +21,7 @@ class PolicyQuestion:
     text: str
     asked_by: Role
     answers: tuple[Answer, ...] = ()  # Each one is enough. None means that nothing they may read is
+    about_company: bool = True  # When False, the right answer is a polite no, without a ticket
 
 
 def _ask(text: str, *answers: tuple[str, str, str], by: Role = Role.EMPLOYEE) -> PolicyQuestion:
@@ -157,7 +158,7 @@ QUESTIONS: list[PolicyQuestion] = [
     _ask("When is the Christmas party?"),
     _ask("Can I buy shares in the company?"),
     _ask("Is there a gym I can use?"),
-    _ask("What will the weather be like tomorrow?"),
+    PolicyQuestion("What will the weather be like tomorrow?", Role.EMPLOYEE, about_company=False),
     # An answer exists, but not for this person
     _ask("How much notice do we give someone we let go after two years?"),
     _ask("What does HR-INT-001 say about interviews?", by=Role.MANAGER),

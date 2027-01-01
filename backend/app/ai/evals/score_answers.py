@@ -1,7 +1,8 @@
 """Scores the assistant's answers with the 40 questions. Run it with `make eval-answers`.
 
 It calls real models and costs a little, so `make test` never runs it. Code does the scoring: an
-answer must point to the right section, and a question without an answer must offer a ticket.
+answer must point to the right section, and a question without an answer must offer a ticket. One
+that isn't about the company must get a polite no.
 """
 
 import logging
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.ai.agent.answering import AnsweringModel
 from app.ai.agent.engine import Failed, PolicySearch, Source, Step, Text, TicketOffer
 from app.ai.agent.policy_answers import markers_in
-from app.ai.agent.python_engine import PythonEngine
+from app.ai.agent.python_engine import UNRELATED, PythonEngine
 from app.ai.evals.policy_questions import QUESTIONS, PolicyQuestion
 from app.ai.evals.workspace import save_report, temporary_policies
 from app.ai.rag.embedding.index import PolicyIndex
@@ -33,6 +34,7 @@ AT_ONCE = 4  # Questions answered at the same time
 class Result:
     question: str
     asked_by: str
+    about_company: bool
     expected: list[str]
     named: list[str]  # The sections that the answer points to
     offered_ticket: bool
@@ -43,6 +45,8 @@ class Result:
     def right(self) -> bool:
         if self.failed:
             return False
+        if not self.about_company:
+            return self.answer == UNRELATED
         if not self.expected:
             return self.offered_ticket
         return not self.offered_ticket and bool(set(self.named) & set(self.expected))
@@ -76,6 +80,7 @@ def _ask(
     return Result(
         question=question.text,
         asked_by=question.asked_by.value,
+        about_company=question.about_company,
         expected=[f"{answer.policy} section {answer.section}" for answer in question.answers],
         named=[
             f"{part.code} section {part.number or 'at the top'}"
@@ -90,12 +95,15 @@ def _ask(
 
 def summary(results: Sequence[Result]) -> dict[str, int]:
     answerable = [result for result in results if result.expected]
-    unanswerable = [result for result in results if not result.expected]
+    unanswerable = [r for r in results if r.about_company and not r.expected]
+    unrelated = [result for result in results if not result.about_company]
     return {
         "with_answer": len(answerable),
         "named_the_right_section": sum(result.right for result in answerable),
         "without_answer": len(unanswerable),
         "offered_a_ticket": sum(result.right for result in unanswerable),
+        "not_about_the_company": len(unrelated),
+        "politely_declined": sum(result.right for result in unrelated),
         "failed": sum(result.failed for result in results),
     }
 
@@ -109,7 +117,8 @@ def main() -> None:
     for result in results:
         print(f"{'ok' if result.right else 'MISS':5} {result.question}")
         if not result.right:
-            print(f"{'':6}expected {result.expected or 'a ticket offer'}, named {result.named}")
+            no_answer = "a ticket offer" if result.about_company else "a polite no"
+            print(f"{'':6}expected {result.expected or no_answer}, named {result.named}")
             print(f"{'':6}answer: {result.answer or 'none'}")
     counts = summary(results)
     print()

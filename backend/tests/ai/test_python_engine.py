@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.ai.agent.answering import SORRY, AnsweringModel
 from app.ai.agent.engine import Failed, Part, Step, Text, TicketOffer
 from app.ai.agent.policy_answers import NOT_FOUND
-from app.ai.agent.python_engine import PythonEngine, Service, Understood
+from app.ai.agent.python_engine import UNRELATED, PythonEngine, Service, Understood
 from app.ai.rag.embedding.index import PolicyIndex
 from app.services.permissions import Actor
 from app.services.policies import PolicyService
@@ -72,6 +72,14 @@ def test_a_policy_question_searches_the_policies(run: Run):
     assert isinstance(searching, Step) and isinstance(found, Step)
     assert answer == Text(NOT_FOUND)  # No policy is published in this test
     assert isinstance(offer, TicketOffer)
+
+
+def test_a_question_that_is_not_about_the_company_gets_a_polite_no(run: Run):
+    """Without a ticket, because HR can't help with the weather either."""
+    model = model_that_chooses(Service.UNRELATED)
+
+    assert run(model, "What will the weather be like?") == [Text(UNRELATED)]
+    assert model.asked_to_write == []
 
 
 def test_the_message_is_data_and_not_part_of_the_instructions(run: Run):

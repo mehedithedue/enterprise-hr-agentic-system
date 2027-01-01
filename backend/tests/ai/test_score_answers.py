@@ -21,6 +21,7 @@ NOTES = PolicyQuestion(
 ELSEWHERE = PolicyQuestion(NOTES.text, Role.EMPLOYEE, (Answer("HR-CON-001", "1", "x"),))
 NO_POLICY = PolicyQuestion("sick leave on the moon", Role.EMPLOYEE)
 HIDDEN = PolicyQuestion("HR-INT-001", Role.EMPLOYEE)
+WEATHER = PolicyQuestion("Will it rain?", Role.EMPLOYEE, about_company=False)
 
 
 @pytest.fixture
@@ -59,6 +60,8 @@ def test_giving_up_is_right_only_without_an_answer(engine: Engine, ready: Policy
         "named_the_right_section": 0,
         "without_answer": 2,
         "offered_a_ticket": 2,
+        "not_about_the_company": 0,
+        "politely_declined": 0,
         "failed": 0,
     }
 
@@ -74,6 +77,23 @@ def test_small_talk_in_place_of_a_ticket_is_wrong(engine: Engine, ready: PolicyI
     [result] = run(engine, ready, NO_POLICY, writes="Hi there!", service=Service.NONE)
 
     assert not result.right
+
+
+def test_a_polite_no_is_right_only_when_it_is_not_about_the_company(
+    engine: Engine, ready: PolicyIndex
+):
+    results = run(engine, ready, WEATHER, NO_POLICY, writes="x", service=Service.UNRELATED)
+
+    assert [result.right for result in results] == [True, False]
+    counts = summary(results)
+    assert (counts["without_answer"], counts["offered_a_ticket"]) == (1, 0)
+    assert (counts["not_about_the_company"], counts["politely_declined"]) == (1, 1)
+
+
+def test_a_ticket_about_the_weather_is_wrong(engine: Engine, ready: PolicyIndex):
+    [result] = run(engine, ready, WEATHER, writes=NO_ANSWER)
+
+    assert result.offered_ticket and not result.right
 
 
 def test_a_model_that_fails_is_counted_apart(engine: Engine, ready: PolicyIndex):

@@ -429,6 +429,7 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
                                  a policy: PolicyAnswers, see below
                                  profile, balance or payroll: "I can't look that up yet", with the
                                  page that has it
+                                 not about the company: a fixed polite no, without a ticket
  ChatService     passes each part on, then saves the text and how it ended
 ```
 
