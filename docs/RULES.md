@@ -38,6 +38,7 @@ Everyone who signs in is also an employee, so everyone has the same rights over 
 | `leave_request.decide` | No | Assigned, never own | Assigned, never own | No |
 | `leave_request.assign_approver` | No | No | All, except own | No |
 | `leave_request.override` | No | No | All, except own | No |
+| `notification.read` | Own | Own | Own | Own |
 | `payroll.read` | Own | Own | Own | Own |
 | `ticket.create` | Own | Own | Own | Own |
 | `ticket.read` | Own | Own | All | Own |
@@ -75,6 +76,8 @@ HR chooses the readers when adding a policy. There is no default, so nobody publ
 - **A manager sees direct reports only**, not the reports of their reports.
 - **A system administrator can't change their own account** on the accounts screen: not the role, not turning it off, not a reset. Otherwise they could make themselves HR and approve leave, which the specification rules out in section 4. It also means there is always one administrator left. They change their own password like everyone else.
 - **HR and system administrators can both change who reads a policy**, even a published one. So a system administrator sees the title and readers of every policy, but opens a PDF only when they are among its readers. They could make a private policy public and then read it. We accept that, and every change is audited with the old and new readers.
+- **HR events** in the audit history are records about employees, leave, payroll, tickets, policies and refused attempts to read the history. **Account events** are sign-ins and records about accounts. Nobody sees both.
+- **The reason for an override is saved in the audit history too**, because a later override would replace it on the request.
 - **Turning an account off** ends its sessions at once and keeps the person's records. Accounts are never deleted.
 - **Known limit:** a system administrator who resets an HR password could sign in as that person. We reduce the risk: the reset is audited, the person is told, and they must choose a new password. A real system would also need a second approver or single sign-on.
 
@@ -123,7 +126,7 @@ stateDiagram-v2
 | `pending_approval` | `withdrawn` | Employee | None |
 | `approved` | `withdrawn` | Employee | Before the first day of leave |
 | `approved` | `withdrawn` | System | New dates for this leave were approved |
-| `pending_approval` | `approved` or `rejected` | HR override | Reason required; never own request |
+| `pending_approval` | `approved` or `rejected` | HR override | Reason required; never own request; the balance is checked again before approving |
 | `approved` | `rejected` | HR override | Reason required; before the first day |
 | `rejected` | `approved` | HR override | Reason required; before the first day; leave rules pass again |
 
@@ -141,6 +144,8 @@ When a request is sent, the app asks these people in order and names the first o
 
 Someone can decide when they aren't the requester, aren't on approved leave today, and have an account that is on and whose role may decide. If neither can, the request stays `submitted` until HR assigns someone.
 
+HR can name anyone who can decide, including themselves, but never the requester. Only a `submitted` request can be assigned.
+
 ### Changing the dates
 
 A change is a new request that names the one it replaces. The approver always sees the new dates.
@@ -153,6 +158,9 @@ A change is a new request that names the one it replaces. The approver always se
 - The balance and overlap checks ignore the request being replaced, so its days aren't counted twice.
 - Leave that has started can't be changed. If the old leave starts while the new dates wait, they can no longer be approved.
 - One request can have only one change waiting.
+- A waiting change of approved leave can't be changed again. The employee withdraws it first, then asks for other dates.
+- The leave type stays the same. For another type, the employee makes a new request.
+- While both exist, only the longer of the two counts in the balance, because only one of them will happen.
 
 ## Test plan for the business rules
 

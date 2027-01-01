@@ -21,7 +21,7 @@ from app.models import (
     LeaveType,
     Role,
 )
-from app.services.leave import LeaveService
+from app.services.leave_rules import LeaveRules
 from tests.conftest import SignIn
 
 FindId = Callable[[str], str]
@@ -264,7 +264,9 @@ def test_a_valid_request_waits_for_the_manager(
         "note": "Family visit",
         "requester": {"id": employee_id("sara"), "name": "Sara Khan"},
         "approver": {"id": employee_id("maya"), "name": "Maya Chen"},
+        "replaces": None,
         "decision": None,
+        "actions": ["withdraw", "change_dates"],
     }
     assert reserved(sara) == 3
     history = session.scalars(
@@ -360,16 +362,16 @@ def test_two_requests_at_the_same_moment_can_not_book_the_same_days(
     drafts = [draft(sara, "2027-02-01", "2027-02-03") for _ in range(2)]
     # Holds each one just after its check, so both would pass if they could check together.
     both_checked = Barrier(2)
-    choose = LeaveService._choose_approver
+    choose = LeaveRules.approver_for
 
-    def slowly(self: LeaveService):
+    def slowly(self: LeaveRules, requester: Employee):
         try:
             both_checked.wait(timeout=0.5)
         except Exception:  # noqa: BLE001 - the other one is waiting for its turn, as it should
             pass
-        return choose(self)
+        return choose(self, requester)
 
-    monkeypatch.setattr(LeaveService, "_choose_approver", slowly)
+    monkeypatch.setattr(LeaveRules, "approver_for", slowly)
 
     with ThreadPoolExecutor(2) as pool:
         answers = list(pool.map(lambda request_id: submit(sara, request_id), drafts))

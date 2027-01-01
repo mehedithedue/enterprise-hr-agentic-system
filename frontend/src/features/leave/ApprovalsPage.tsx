@@ -1,49 +1,40 @@
 import { useState } from "react";
 
-import { useAssignedRequests } from "../../api/queries";
+import { useLeaveRequests } from "../../api/queries";
 import type { LeaveRequest } from "../../api/types";
-import { dayRange } from "../../components/format";
 import { LoadError, Loading } from "../../components/Messages";
 import { DecisionPanel } from "./DecisionPanel";
-import { days, LEAVE_NAMES } from "./words";
+import { RequestRow } from "./RequestRow";
+import { decidedMessage } from "./words";
 
-function Row({
-  request,
-  selected,
-  onSelect,
-}: {
-  request: LeaveRequest;
-  selected: boolean;
-  onSelect: () => void;
-}) {
+function TeamLeave() {
+  const { data, error, refetch } = useLeaveRequests("team");
   return (
-    <li className="border-b border-line last:border-0">
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        className={`flex w-full flex-col gap-1 px-6 py-4 text-left transition-colors duration-150 sm:flex-row sm:items-center sm:justify-between sm:gap-6 ${
-          selected ? "bg-raised" : "hover:bg-page"
-        }`}
-      >
-        <span>
-          <span className="block font-medium">{request.requester.name}</span>
-          <span className="block text-sm text-ink-secondary">
-            {LEAVE_NAMES[request.leave_type]}, {days(request.working_days, "working")}
-          </span>
-        </span>
-        <span className="text-sm">{dayRange(request.start_date, request.end_date)}</span>
-      </button>
-    </li>
+    <section className="mt-10">
+      <h2 className="mb-4 text-xl font-medium">Your team's leave</h2>
+      {data ? (
+        data.items.length > 0 ? (
+          <ul aria-label="Your team's leave" className="rounded-xl bg-card shadow-card">
+            {data.items.map((request) => (
+              <RequestRow key={request.id} request={request} showStatus />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-ink-secondary">
+            None of the people who report to you has leave coming up.
+          </p>
+        )
+      ) : error ? (
+        <LoadError error={error} onRetry={refetch} />
+      ) : (
+        <Loading what="your team's leave" />
+      )}
+    </section>
   );
 }
 
-/** Uses the saved status, never the button that was pressed. */
-const decidedMessage = ({ status, requester, start_date, end_date }: LeaveRequest) =>
-  `You ${status} ${requester.name}'s leave, ${dayRange(start_date, end_date)}.`;
-
 export function ApprovalsPage() {
-  const { data, error, refetch } = useAssignedRequests();
+  const { data, error, refetch } = useLeaveRequests("assigned");
   const [open, setOpen] = useState<string | null>(null);
   const [decided, setDecided] = useState<LeaveRequest>();
   const selected = data?.items.find((request) => request.id === open);
@@ -66,7 +57,7 @@ export function ApprovalsPage() {
               className="min-w-0 flex-1 overflow-hidden rounded-xl bg-card shadow-card"
             >
               {data.items.map((request) => (
-                <Row
+                <RequestRow
                   key={request.id}
                   request={request}
                   selected={request.id === open}
@@ -98,6 +89,7 @@ export function ApprovalsPage() {
       ) : (
         <Loading what="requests" />
       )}
+      <TeamLeave />
     </>
   );
 }

@@ -10,4 +10,5 @@ A leave decision is a database change made on the manager's own screen, through 
 ## Consequences
 
 - The employee's Confirm button is the only pause inside a chat.
-- The employee learns the decision from an in-app message or by asking for the status.
+- The employee learns the decision from a notification inside the app or by asking for the status.
+- The code keeps deciding apart: `LeaveDecisionService` for screens, `LeaveService` for screens and the assistant.

@@ -23,7 +23,7 @@ SQLite: HR data | chats | traces
 
 ## Part A: plain Python
 
-Steps 1 to 4 build a small HR app that works with no AI. From step 6 the assistant is added on top and calls the same service classes. Step 5 waits until after step 7, because only step 8 needs it.
+Steps 1 to 5 build a small HR app that works with no AI. From step 6 the assistant is added on top and calls the same service classes.
 
 **Build order:** 1, 2, 3, 4, 6, 7, 5, 8, then 9 onwards.
 
@@ -31,7 +31,7 @@ Steps 1 to 4 build a small HR app that works with no AI. From step 6 the assista
 2. **Set up the project.** *Check: one command starts everything, another runs all tests.*
 3. **Sign-in, permissions and audit.** *Check: one employee can't read another's data.*
 4. **The MVP: a basic HR app, no AI.** Contact details, balance, payroll, leave requests, approval, tickets and policies, each with a basic screen. *Check: Sara requests leave, Maya approves it and Sara sees the decision.* **Milestone: try every role before adding AI.**
-5. **Leave extras, no AI (after step 7).** Withdraw, change dates, HR override, messages, team leave and the audit screen. *Check: a rejected date change leaves approved leave as it was.*
+5. **Leave extras, no AI.** Withdraw, change dates, HR override, notifications, team leave and the audit screen. *Check: a rejected date change leaves approved leave as it was.*
 6. **Policy search, where AI starts.** Search by meaning, in the PDFs that HR uploads, each with chosen readers. *Check: known questions find the right section, a new file is found without a restart, and private policies stay private.*
 7. **First assistant.** A narrow panel beside the chat shows live what it is doing: which tool, which search and which file. *Check: journeys A and C work, the steps appear while it works, and nobody can open another person's chat.*
 8. **Leave and tickets through chat.** *Check: journey B works, and no prompt can approve a request.* **First useful demo.**

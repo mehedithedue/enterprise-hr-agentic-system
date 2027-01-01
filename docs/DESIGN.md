@@ -44,7 +44,7 @@
 
 ## Words and motion
 
-- Say what happened and what comes next: "Sent to Maya Chen. You'll get a message about the decision".
+- Say what happened and what comes next: "Sent to Maya Chen. You'll see the decision here".
 - Never write "approved" for something that is only submitted.
 - Motion lasts 120 to 300 ms and explains a change. The stamp may land once. Nothing loops, and reduced-motion settings are respected.
 

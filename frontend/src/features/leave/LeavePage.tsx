@@ -58,7 +58,13 @@ const sentMessage = ({ approver }: LeaveRequest) =>
     ? `Sent to ${approver.name}. You'll see the decision here.`
     : "Sent. HR will choose who decides, and you'll see the decision here.";
 
-function Year({ year }: { year?: number }) {
+function Year({
+  year,
+  onChange,
+}: {
+  year?: number;
+  onChange: (request: LeaveRequest) => void;
+}) {
   const balance = useLeaveBalance(year);
   const requests = useMyLeaveRequests();
   const error = balance.error ?? requests.error;
@@ -86,7 +92,7 @@ function Year({ year }: { year?: number }) {
         <p className="text-ink-secondary">There is no leave balance for {shown} yet.</p>
       )}
       <Section title="Your requests">
-        <RequestList year={shown} requests={inYear} />
+        <RequestList year={shown} requests={inYear} onChange={onChange} />
       </Section>
       <Section title="Year planner">
         {/* On a phone the planner scrolls by itself, because its days would be too small to read. */}
@@ -113,9 +119,14 @@ export function LeavePage() {
   const thisYear = useLeaveBalance().data?.year; // The server's year, not this computer's
   const requests = useMyLeaveRequests().data?.items ?? [];
   const [chosen, setChosen] = useState<number>();
-  const [asking, setAsking] = useState(false);
+  // The open form: a new request, or other dates for an earlier one
+  const [form, setForm] = useState<"new" | LeaveRequest>();
   const [sent, setSent] = useState<LeaveRequest>();
 
+  const openForm = (next: "new" | LeaveRequest) => {
+    setSent(undefined);
+    setForm(next);
+  };
   const showYear = (year: number) => setChosen(year === thisYear ? undefined : year);
   const years = thisYear
     ? [...new Set([thisYear, thisYear + 1, ...requests.map(yearOf)])].sort()
@@ -131,10 +142,7 @@ export function LeavePage() {
             <Years years={years} selected={chosen ?? thisYear} onSelect={showYear} />
           )}
           <Button
-            onClick={() => {
-              setSent(undefined);
-              setAsking(true);
-            }}
+            onClick={() => openForm("new")}
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden />
             Request leave
@@ -146,13 +154,15 @@ export function LeavePage() {
       </p>
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1">
-          <Year year={chosen} />
+          <Year year={chosen} onChange={openForm} />
         </div>
-        {asking && (
+        {form && (
           <RequestForm
-            onClose={() => setAsking(false)}
+            key={form === "new" ? form : form.id}
+            changing={form === "new" ? undefined : form}
+            onClose={() => setForm(undefined)}
             onSent={(request) => {
-              setAsking(false);
+              setForm(undefined);
               setSent(request);
               showYear(yearOf(request));
             }}

@@ -8,10 +8,13 @@ It is compared with the code and updated with every part we build.
 |---|---|
 | Sign in, sign out, change password | Policy files and search by meaning (step 6) |
 | Accounts screen for the system administrator | The assistant (7) |
-| Own profile, and changing own phone and address | Withdrawing leave or changing its dates (5) |
-| Own leave balance, latest payroll and year planner | A screen to read the audit history (5) |
-| Asking for leave, and following its status | |
-| Approving or rejecting leave | |
+| Own profile, and changing own phone and address | Changing anything by chat (8) |
+| Own leave balance, latest payroll and year planner | |
+| Asking for leave, following it, changing its dates and withdrawing it | |
+| Approving or rejecting leave, and seeing the team's leave | |
+| HR: naming an approver, and overriding a decision | |
+| Notifications inside the app | |
+| The audit history, for HR and the system administrator | |
 | Support tickets, and HR's replies | |
 | Policies: HR adds and publishes them, everyone reads and searches | |
 | Permissions and audit history behind all of it | |
@@ -176,7 +179,7 @@ So rejecting a request frees its days with no extra code. **If we stored the res
 
 A draft holds no days and is only a preparation. Later the assistant can prepare one too, and the person still has to send it.
 
-**The rules, all in `LeaveService.check()`:**
+**The rules, all in `LeaveRules.check()`:**
 
 | Rule | Example |
 |---|---|
@@ -211,9 +214,58 @@ A draft holds no days and is only a preparation. Later the assistant can prepare
 
 **Two things must both be true:** the role may decide, and the request names this person as its approver. So another manager gets `404`, and nobody can decide their own request. If the service missed that last one, the database would still refuse it.
 
-**A decision is final.** If two answers arrive at the same moment, the second waits, then finds the request already decided and gets `409`.
+**A decision is final for the approver.** Only HR can change it, with an override. If two answers arrive at the same moment, the second waits, then finds the request already decided and gets `409`.
 
-**Only this page can decide.** The assistant will have no tool for it, so nobody can talk it into approving. See [ADR 0002](adr/0002-managers-decide-outside-the-chat.md).
+**Only a person's screen can decide.** The code is split in two for this reason:
+
+| Class | Holds | Who will use it |
+|---|---|---|
+| `LeaveService` | Balance, check, ask, change dates, withdraw, read | Screens and the assistant |
+| `LeaveDecisionService` | Approve, reject, override, name an approver | Screens only |
+| `LeaveRules` | Counting days, checking dates, finding an approver. It doesn't know who is signed in | Only the two services above |
+
+The assistant gets only the first one, so there is nothing in its hands that could approve, whatever someone writes in the chat. See [ADR 0002](adr/0002-managers-decide-outside-the-chat.md).
+
+## Changing or withdrawing leave
+
+**Withdraw** takes back a waiting request, or approved leave before its first day. Its days are free again at once, because the balance is always worked out from the requests.
+
+**Changing dates makes a new request** that names the old one in `replaces_id`:
+
+```
+ Old request was WAITING     new one sent      -> old is withdrawn in the same step
+ Old request was APPROVED    new one sent      -> old still stands
+                             new one approved  -> old is withdrawn in the same step
+                             new one rejected  -> old still stands, nothing changed
+```
+
+**If we edited the approved request instead,** a rejection would leave the person with no leave at all, or with dates that nobody approved.
+
+**Two requests, but only one will happen.** So while both exist, only the longer one counts in the balance. Example: 3 approved days and a change to 4 days hold 4 days, not 7.
+
+## What HR can do with leave
+
+On **Everyone's leave**, HR can:
+
+- **Name an approver** when a request is `submitted`, which means that neither the manager nor the backup can decide. The person who asked can't be chosen.
+- **Override:** decide in the approver's place, or change a decision before the leave starts. A reason is required. It is shown to the employee and saved in the audit history.
+
+HR can do neither with their own request. Approving still needs enough days, and turning a rejection into an approval checks every rule again.
+
+**How does a screen know which buttons to show?** Each request comes with a list called `actions`, such as `withdraw` and `change_dates`. The server works it out for the person who asks, and checks again when the button is pressed.
+
+## Notifications
+
+A notification is one row for one person, such as "Maya Chen approved your annual leave, February 1 to February 3." It is saved in the same commit as the change it is about, so there is never one without the other.
+
+| What happened | Who hears about it |
+|---|---|
+| Leave was sent, or HR named an approver | The approver |
+| Leave was withdrawn | The approver |
+| A decision | The employee |
+| An override | The employee and the approver |
+
+Nobody hears about their own action. The menu shows how many are unread and looks again every minute.
 
 ## Who reports to whom
 
@@ -280,6 +332,8 @@ Each record says who, which action, which record, the result, a short reason and
 
 The code can only add records. The model refuses normal updates and deletes.
 
+**Who reads it:** HR sees everything except account events. The system administrator sees only account events: sign-ins, roles and passwords. The page shows the newest 200 records and has no buttons.
+
 ## The database
 
 | Table | Holds | Used by |
@@ -289,10 +343,11 @@ The code can only add records. The model refuses normal updates and deletes.
 | `accounts` | Email, password hash, role, on or off | Sign-in, Accounts |
 | `sign_in_sessions` | One row for each signed-in browser | Every request |
 | `leave_allowances` | Days each person starts a year with, by leave type | Leave balance |
-| `leave_requests` | Dates, working days, status, approver and decision | Leave balance, My leave |
+| `leave_requests` | Dates, working days, status, approver, decision and the request it replaces | Leave balance, My leave, Approvals, Everyone's leave |
 | `holidays` | Public holidays | Counting working days, the year planner |
 | `payroll_summaries` | One row for each person and month | Payroll |
-| `audit_records` | The audit history | Written by services. No screen yet |
+| `audit_records` | The audit history | Written by services, read on Audit history |
+| `notifications` | One short text for one person, read or unread | Notifications |
 | `tickets` | Questions for HR, their status and the reply | Support |
 | `policies` | Policy title, category, version, readers, status and the PDF | Policies |
 | `policy_sections` | The text of each page, for search | Policy search |
@@ -308,6 +363,7 @@ How they connect:
                    |--< leave_requests    (requester, approver, decider)
                    |--< payroll_summaries
                    |--< tickets
+                   |--< notifications
                    '--< audit_records     (who did it)
 
  policies --< policy_sections             --<  means "has many"
@@ -328,7 +384,7 @@ How they connect:
 
 - **`frontend/src/api/client.ts`** sends requests and turns every error into one shape.
 - **`frontend/src/api/queries.ts`** has one hook for each read or change, using TanStack Query. It remembers answers, so moving between pages is quick.
-- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, policies, support and accounts.
+- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, policies, support, accounts, notifications and audit.
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 
@@ -349,9 +405,19 @@ How they connect:
 | `POST /api/leave-requests/check` | `LeaveService.check()` | Everyone, for themselves |
 | `POST /api/leave-requests` | `LeaveService.create()` | Everyone, for themselves |
 | `POST /api/leave-requests/{request_id}/submit` | `LeaveService.submit()` | The person who made the draft |
-| `GET /api/leave-requests` | `LeaveService.list_own()`, or `list_assigned()` with `?scope=assigned` | Everyone, for themselves. Managers and HR, for requests waiting for them |
+| `GET /api/leave-requests` | `LeaveService.list_own()` | Everyone, for themselves |
+| ... with `?scope=team` | `LeaveService.list_team()` | Managers and HR, for their direct reports |
+| ... with `?scope=all` | `LeaveService.list_all()` | HR |
+| ... with `?scope=assigned` | `LeaveDecisionService.list_assigned()` | Managers and HR, for requests waiting for them |
 | `GET /api/leave-requests/{request_id}` | `LeaveService.get()` | The person, their manager, the approver, HR |
-| `POST /api/leave-requests/{request_id}/decision` | `LeaveService.decide()` | The named approver, never the requester |
+| `POST /api/leave-requests/{request_id}/withdraw` | `LeaveService.withdraw()` | The person who asked |
+| `POST /api/leave-requests/{request_id}/decision` | `LeaveDecisionService.decide()` | The named approver, never the requester |
+| `GET /api/leave-requests/{request_id}/approvers` | `LeaveDecisionService.list_approvers()` | HR, never for their own request |
+| `POST /api/leave-requests/{request_id}/approver` | `LeaveDecisionService.assign_approver()` | HR, never for their own request |
+| `POST /api/leave-requests/{request_id}/override` | `LeaveDecisionService.override()` | HR, never for their own request |
+| `GET /api/notifications` | `NotificationService.list_own()` | Everyone, for themselves |
+| `POST /api/notifications/{notification_id}/read` | `NotificationService.mark_read()` | The person it is for |
+| `GET /api/audit` | `AuditHistoryService.list_newest()` | HR for HR events, the system administrator for account events |
 | `GET /api/me/payroll` | `PayrollService.get_own_summary()` | Everyone, for themselves |
 | `POST /api/tickets` | `TicketService.create()` | Everyone, for themselves |
 | `GET /api/tickets` | `TicketService.list_all()` | Everyone sees their own. HR sees all |
@@ -396,7 +462,9 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.
 - **A policy can be published before it takes effect.** The page shows the date, but search finds it straight away.
 - **A policy can't be edited.** HR adds a new version instead.
-- **A sent request can't be withdrawn yet.** That comes in step 5. When neither the manager nor the backup can decide, it waits until HR can assign someone (step 5).
+- **HR isn't notified when a request needs an approver.** It is at the top of Everyone's leave.
+- **A waiting change can't be changed again.** The person withdraws it first.
+- **The audit page has no search,** and shows only the newest 200 records.
 - **A draft can be left behind** when the connection breaks between creating and sending. It holds no days and isn't listed.
 - **Wrong passwords are counted in memory.** Restarting the API clears the count, and two servers would count separately.
 - **The audit history is protected by our code, not by the database.** Someone who can open the database file could still edit it.

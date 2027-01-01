@@ -4,10 +4,10 @@ import { useDecide } from "../../api/queries";
 import type { LeaveRequest } from "../../api/types";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/Field";
-import { dayRange } from "../../components/format";
 import { FormError } from "../../components/Messages";
 import { Panel } from "../../components/Panel";
-import { days, LEAVE_NAMES } from "./words";
+import { RequestDetails } from "./RequestDetails";
+import { summaryOf } from "./words";
 
 export function DecisionPanel({
   request,
@@ -24,16 +24,9 @@ export function DecisionPanel({
     decide.mutate({ decision, comment: comment || null }, { onSuccess: onDecided });
 
   return (
-    <Panel
-      title={request.requester.name}
-      subtitle={`${LEAVE_NAMES[request.leave_type]}, ${days(request.working_days, "working")}`}
-      onClose={onClose}
-    >
+    <Panel title={request.requester.name} subtitle={summaryOf(request)} onClose={onClose}>
       <div className="space-y-5">
-        <p className="font-medium">{dayRange(request.start_date, request.end_date)}</p>
-        {request.note && (
-          <p className="text-sm break-words text-ink-secondary">Their note: {request.note}</p>
-        )}
+        <RequestDetails request={request} />
         <TextField
           label="Comment (optional)"
           hint={`${request.requester.name} sees this with your decision.`}

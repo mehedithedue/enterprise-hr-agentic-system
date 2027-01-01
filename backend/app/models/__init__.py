@@ -2,6 +2,7 @@
 
 from app.models.audit import AuditRecord, AuditResult
 from app.models.leave import Holiday, LeaveAllowance, LeaveRequest, LeaveStatus, LeaveType
+from app.models.notifications import Notification
 from app.models.payroll import PayrollSummary
 from app.models.people import Account, Department, Employee, Role, SignInSession
 from app.models.policies import Policy, PolicyCategory, PolicySection, PolicyStatus, Readers
@@ -18,6 +19,7 @@ __all__ = [
     "LeaveRequest",
     "LeaveStatus",
     "LeaveType",
+    "Notification",
     "PayrollSummary",
     "Policy",
     "PolicyCategory",

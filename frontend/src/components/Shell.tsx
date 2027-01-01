@@ -1,7 +1,10 @@
 import {
+  Bell,
   BookOpen,
   CalendarDays,
+  CalendarRange,
   ClipboardCheck,
+  History,
   KeyRound,
   LifeBuoy,
   LogOut,
@@ -14,7 +17,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 
-import { useSignOut } from "../api/queries";
+import { useNotifications, useSignOut } from "../api/queries";
 import type { Me } from "../api/types";
 import { Logo } from "./Logo";
 import { roleName } from "./roles";
@@ -24,17 +27,39 @@ const row =
   "flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm transition-colors duration-150";
 const quietRow = `${row} text-ink-secondary hover:bg-raised hover:text-ink`;
 
-function MenuLink({ to, children }: { to: string; children: ReactNode }) {
+function MenuLink({
+  to,
+  label,
+  children,
+}: {
+  to: string;
+  label?: string;
+  children: ReactNode;
+}) {
   return (
     <NavLink
       to={to}
       end
+      aria-label={label}
       className={({ isActive }) =>
         isActive ? `${row} bg-raised font-medium text-ink shadow-hairline` : quietRow
       }
     >
       {children}
     </NavLink>
+  );
+}
+
+function NotificationsLink() {
+  const unread = useNotifications().data?.items.filter((item) => !item.read).length ?? 0;
+  return (
+    <MenuLink to="/notifications" label={unread ? `Notifications, ${unread} unread` : undefined}>
+      <Bell {...icon} />
+      Notifications
+      {unread > 0 && (
+        <span className="ml-auto text-xs font-medium text-accent tabular-nums">{unread}</span>
+      )}
+    </MenuLink>
   );
 }
 
@@ -74,6 +99,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <UserRound {...icon} />
             Your profile
           </MenuLink>
+          {me.permissions.includes("notification.read") && <NotificationsLink />}
           {me.permissions.includes("leave_balance.read") && (
             <MenuLink to="/leave">
               <CalendarDays {...icon} />
@@ -84,6 +110,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <MenuLink to="/approvals">
               <ClipboardCheck {...icon} />
               Approvals
+            </MenuLink>
+          )}
+          {me.permissions.includes("leave_request.override") && (
+            <MenuLink to="/everyones-leave">
+              <CalendarRange {...icon} />
+              Everyone's leave
             </MenuLink>
           )}
           {me.permissions.includes("payroll.read") && (
@@ -108,6 +140,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <MenuLink to="/accounts">
               <UsersRound {...icon} />
               Accounts
+            </MenuLink>
+          )}
+          {me.permissions.includes("audit.read") && (
+            <MenuLink to="/audit">
+              <History {...icon} />
+              Audit history
             </MenuLink>
           )}
         </div>

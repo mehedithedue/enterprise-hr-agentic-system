@@ -78,6 +78,11 @@ export interface LeaveDates {
   end_date: string;
 }
 
+/** With `replaces_id`, these are new dates for that request. */
+export interface NewLeaveDates extends LeaveDates {
+  replaces_id?: string;
+}
+
 export interface LeaveCheck {
   working_days: number;
   allowed: boolean;
@@ -89,6 +94,14 @@ export interface Person {
   name: string;
 }
 
+export type LeaveAction =
+  | "withdraw"
+  | "change_dates"
+  | "decide"
+  | "assign_approver"
+  | "override_approve"
+  | "override_reject";
+
 export interface LeaveRequest extends LeaveDates {
   id: string;
   status: "draft" | "submitted" | "pending_approval" | "approved" | "rejected" | "withdrawn";
@@ -96,13 +109,34 @@ export interface LeaveRequest extends LeaveDates {
   note: string | null;
   requester: Person;
   approver: Person | null;
+  replaces: { id: string; start_date: string; end_date: string } | null;
   decision: {
     decided_by: Person;
     decided_at: string;
     comment: string | null;
     is_override: boolean;
   } | null;
+  /** What this person can do with it now. */
+  actions: LeaveAction[];
   submitted_at: string | null;
+}
+
+export interface Notification {
+  id: string;
+  text: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface AuditRecord {
+  id: string;
+  at: string;
+  actor: Person | null;
+  action: string;
+  record_type: string;
+  record_id: string | null;
+  result: "allowed" | "denied" | "failed";
+  reason: string | null;
 }
 
 export type TicketCategory = "policy" | "leave" | "payroll" | "other";

@@ -14,6 +14,7 @@ import {
 } from "../../test/fakeServer";
 
 const ASSIGNED = "GET /api/leave-requests?scope=assigned";
+const TEAM = "GET /api/leave-requests?scope=team";
 const DECIDE = "POST /api/leave-requests/waiting/decision";
 const list = (...items: object[]) => ({ body: { items, next_cursor: null } });
 const saras = { ...waitingLeave, note: "Easter with family" };
@@ -21,6 +22,7 @@ const routes = {
   "GET /api/auth/me": { body: maya },
   "GET /api/me/profile": { body: saraProfile },
   [ASSIGNED]: list(saras),
+  [TEAM]: list(),
 };
 
 async function openPage() {
@@ -86,4 +88,23 @@ test("people who can't decide don't see the page in the menu", async () => {
 
   expect(await screen.findByRole("link", { name: "My leave" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Approvals" })).not.toBeInTheDocument();
+});
+
+test("the approver sees which dates the new ones replace", async () => {
+  const old = { id: "approved", start_date: "2027-02-01", end_date: "2027-02-04" };
+  fakeServer({ ...routes, [ASSIGNED]: list({ ...saras, replaces: old }) });
+
+  const panel = await openRequest();
+
+  expect(panel).toHaveTextContent("Instead of February 1 to February 4");
+});
+
+test("a manager sees the team's leave", async () => {
+  fakeServer({ ...routes, [ASSIGNED]: list(), [TEAM]: list(approvedLeave, waitingLeave) });
+  await openPage();
+
+  const team = await screen.findByRole("list", { name: "Your team's leave" });
+  const [approved, waiting] = within(team).getAllByRole("listitem");
+  expect(approved).toHaveTextContent(/Sara Khan.*February 1 to February 4, 2027.*Approved/);
+  expect(waiting).toHaveTextContent(/March 25 to March 29.*Waiting for Maya Chen/);
 });

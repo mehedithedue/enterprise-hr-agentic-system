@@ -27,6 +27,14 @@ export const dayRange = (first: string, last: string) =>
 export const companyDay = (moment: string | Date) =>
   new Date(moment).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
+/** The moment as "Jan 12, 2027, 9:05 p.m.", in the company's time zone */
+export const dateAndTime = (moment: string) =>
+  new Date(moment).toLocaleString("en-CA", {
+    timeZone: "America/Toronto",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
 export const isoDay = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, "0"))

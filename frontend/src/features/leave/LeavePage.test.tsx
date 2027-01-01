@@ -220,3 +220,59 @@ test("other dates after a lost answer are a new request with a new key", async (
   expect(new Set(keys).size).toBe(2);
   expect(calls.filter((call) => call.route === CREATE)).toHaveLength(2);
 });
+
+test("you can withdraw a request after a second question", async () => {
+  const mine = { ...waitingLeave, actions: ["withdraw", "change_dates"] };
+  const WITHDRAW = "POST /api/leave-requests/waiting/withdraw";
+  const withdrawn = { ...waitingLeave, status: "withdrawn" };
+  const { routes: answers, calls } = fakeServer({
+    ...routes,
+    "GET /api/leave-requests": list(mine),
+    [WITHDRAW]: { body: withdrawn },
+  });
+  await openPage();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+  expect(calls.some((call) => call.route === WITHDRAW)).toBe(false);
+  answers["GET /api/leave-requests"] = list(withdrawn);
+  await userEvent.click(screen.getByRole("button", { name: "Yes, withdraw it" }));
+
+  expect(await screen.findByText("Withdrawn")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+});
+
+test("only what the server allows has a button", async () => {
+  fakeServer(routes); // Both requests have an empty list of actions
+  await openPage();
+
+  expect(await screen.findByText("Waiting for Maya Chen")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Change dates" })).not.toBeInTheDocument();
+});
+
+test("new dates for approved leave name the request they replace", async () => {
+  const mine = { ...approvedLeave, actions: ["withdraw", "change_dates"] };
+  const draft = { ...waitingLeave, id: "new", status: "draft" };
+  const { calls } = fakeServer({
+    ...routes,
+    "GET /api/leave-requests": list(mine),
+    "POST /api/leave-requests/check": { body: { working_days: 1, allowed: true, problems: [] } },
+    "POST /api/leave-requests": { status: 201, body: draft },
+    "POST /api/leave-requests/new/submit": { body: { ...draft, status: "pending_approval" } },
+  });
+  await openPage();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Change dates" }));
+  const panel = screen.getByRole("complementary", { name: "Change dates" });
+  expect(panel).toHaveTextContent("Annual leave, February 1 to February 4");
+  expect(panel).toHaveTextContent(/approved leave stays until the new dates are approved/i);
+  expect(within(panel).queryByLabelText("Type")).not.toBeInTheDocument();
+
+  fireEvent.change(within(panel).getByLabelText("First day"), { target: { value: "2027-03-01" } });
+  fireEvent.change(within(panel).getByLabelText("Last day"), { target: { value: "2027-03-01" } });
+  await userEvent.click(within(panel).getByRole("button", { name: "Send new dates" }));
+
+  expect(await screen.findByText(/sent to Maya Chen/i)).toBeVisible();
+  const created = calls.find((call) => call.route === "POST /api/leave-requests");
+  expect(created?.body).toMatchObject({ replaces_id: "approved", start_date: "2027-03-01" });
+});

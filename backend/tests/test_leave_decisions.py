@@ -46,7 +46,8 @@ def test_the_approver_approves_and_the_employee_sees_it(
 
     assert response.status_code == 200
     request, balance = sara_sees(sign_in, waiting)
-    assert request == response.json()
+    assert request.pop("actions") == ["withdraw", "change_dates"]  # Maya can do neither
+    assert request == {k: v for k, v in response.json().items() if k != "actions"}
     assert request["status"] == "approved"
     assert request["decision"].pop("decided_at").endswith("Z")
     assert request["decision"] == {

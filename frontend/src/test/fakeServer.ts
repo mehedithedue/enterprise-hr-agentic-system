@@ -90,6 +90,9 @@ export const hana: Me = {
     "policy.read",
     "policy.manage",
     "policy.change_readers",
+    "leave_request.decide",
+    "leave_request.override",
+    "audit.read",
   ],
 };
 
@@ -99,7 +102,13 @@ export const alex: Me = {
   email: "alex@example.com",
   role: "system_admin",
   must_change_password: false,
-  permissions: ["profile.read", "account.manage", "policy.read", "policy.change_readers"],
+  permissions: [
+    "profile.read",
+    "account.manage",
+    "policy.read",
+    "policy.change_readers",
+    "audit.read",
+  ],
 };
 
 export const saraProfile: Profile = {
@@ -171,7 +180,9 @@ export const waitingLeave: LeaveRequest = {
   note: null,
   requester: { id: "sara", name: "Sara Khan" },
   approver: { id: "maya", name: "Maya Chen" },
+  replaces: null,
   decision: null,
+  actions: [],
   submitted_at: "2027-01-04T15:00:00Z",
 };
 

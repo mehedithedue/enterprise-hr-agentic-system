@@ -7,25 +7,33 @@ import { Button } from "../../components/Button";
 import { SelectField, TextField } from "../../components/Field";
 import { FormError } from "../../components/Messages";
 import { Panel } from "../../components/Panel";
-import { days, LEAVE_NAMES } from "./words";
+import { datesOf, days, LEAVE_NAMES } from "./words";
 
 /** While a year is being typed, the browser already offers dates such as 0002-05-03. */
 const isComplete = (date: string) => date >= "2000";
 
+/** Asks for leave, or for other dates when `changing` names a request. */
 export function RequestForm({
+  changing,
   onClose,
   onSent,
 }: {
+  changing?: LeaveRequest;
   onClose: () => void;
   onSent: (request: LeaveRequest) => void;
 }) {
-  const [leaveType, setLeaveType] = useState<LeaveType>("annual");
+  const [leaveType, setLeaveType] = useState<LeaveType>(changing?.leave_type ?? "annual");
   const [firstDay, setFirstDay] = useState("");
   const [lastDay, setLastDay] = useState("");
   const [note, setNote] = useState("");
   const send = useRequestLeave();
 
-  const dates = { leave_type: leaveType, start_date: firstDay, end_date: lastDay };
+  const dates = {
+    leave_type: leaveType,
+    start_date: firstDay,
+    end_date: lastDay,
+    ...(changing && { replaces_id: changing.id }),
+  };
   const check = useLeaveCheck(isComplete(firstDay) && isComplete(lastDay) ? dates : null);
   const problems = check.data?.problems ?? [];
   const mistakes = check.error ? asApiError(check.error).fields : {};
@@ -37,19 +45,31 @@ export function RequestForm({
   }
 
   return (
-    <Panel title="Request leave" onClose={onClose}>
+    <Panel
+      title={changing ? "Change dates" : "Request leave"}
+      subtitle={changing && `${LEAVE_NAMES[changing.leave_type]}, ${datesOf(changing)}`}
+      onClose={onClose}
+    >
       <form onSubmit={submit} className="space-y-5">
-        <SelectField
-          label="Type"
-          value={leaveType}
-          onChange={(event) => setLeaveType(event.target.value as LeaveType)}
-        >
-          {Object.entries(LEAVE_NAMES).map(([type, name]) => (
-            <option key={type} value={type}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
+        {changing ? (
+          <p className="text-sm text-ink-secondary">
+            {changing.status === "approved"
+              ? "Your approved leave stays until the new dates are approved."
+              : "The new dates replace this request as soon as you send them."}
+          </p>
+        ) : (
+          <SelectField
+            label="Type"
+            value={leaveType}
+            onChange={(event) => setLeaveType(event.target.value as LeaveType)}
+          >
+            {Object.entries(LEAVE_NAMES).map(([type, name]) => (
+              <option key={type} value={type}>
+                {name}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <TextField
           label="First day"
           type="date"
@@ -85,7 +105,7 @@ export function RequestForm({
         />
         <FormError error={send.error} />
         <Button type="submit" className="w-full" disabled={refused || send.isPending}>
-          Send request
+          {changing ? "Send new dates" : "Send request"}
         </Button>
       </form>
     </Panel>

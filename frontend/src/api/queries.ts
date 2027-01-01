@@ -12,13 +12,16 @@ import { ApiError, api } from "./client";
 import type {
   Account,
   AccountWithPassword,
+  AuditRecord,
   Candidate,
   LeaveCheck,
-  LeaveDates,
   LeaveRequest,
   List,
   Me,
+  NewLeaveDates,
+  Notification,
   Payroll,
+  Person,
   Policy,
   PolicyHit,
   Profile,
@@ -35,6 +38,7 @@ const PROFILE = ["profile"];
 const ACCOUNTS = ["accounts"];
 const LEAVE_BALANCE = ["leave-balance"];
 const LEAVE_REQUESTS = ["leave-requests"];
+const NOTIFICATIONS = ["notifications"];
 const TICKETS = ["tickets"];
 const POLICIES = ["policies"];
 
@@ -133,25 +137,50 @@ export function useMyLeaveRequests() {
   });
 }
 
-/** Requests waiting for this person's decision. */
-export function useAssignedRequests() {
+/** Waiting for this person's decision, or their direct reports' leave, or everyone's for HR. */
+export function useLeaveRequests(scope: "assigned" | "team" | "all") {
   return useQuery({
-    queryKey: [...LEAVE_REQUESTS, "assigned"],
-    queryFn: () => api<List<LeaveRequest>>("/leave-requests?scope=assigned"),
+    queryKey: [...LEAVE_REQUESTS, scope],
+    queryFn: () => api<List<LeaveRequest>>(`/leave-requests?scope=${scope}`),
   });
 }
 
-export function useDecide(id: string) {
+/** One step for one request, such as a decision. Lists and balances may change with it. */
+function useLeaveStep<Body extends object | void>(id: string, step: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (answer: { decision: "approved" | "rejected"; comment: string | null }) =>
-      api<LeaveRequest>(`/leave-requests/${id}/decision`, { method: "POST", body: answer }),
-    onSuccess: () => client.invalidateQueries({ queryKey: LEAVE_REQUESTS }),
+    mutationFn: (body: Body) =>
+      api<LeaveRequest>(`/leave-requests/${id}/${step}`, {
+        method: "POST",
+        body: body ?? undefined,
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: LEAVE_BALANCE });
+      client.invalidateQueries({ queryKey: LEAVE_REQUESTS });
+    },
+  });
+}
+
+type Outcome = "approved" | "rejected";
+
+export const useWithdraw = (id: string) => useLeaveStep<void>(id, "withdraw");
+export const useDecide = (id: string) =>
+  useLeaveStep<{ decision: Outcome; comment: string | null }>(id, "decision");
+export const useOverride = (id: string) =>
+  useLeaveStep<{ decision: Outcome; reason: string }>(id, "override");
+export const useAssignApprover = (id: string) =>
+  useLeaveStep<{ approver_id: string }>(id, "approver");
+
+/** Who HR can choose from for this request. */
+export function useApprovers(id: string) {
+  return useQuery({
+    queryKey: [...LEAVE_REQUESTS, id, "approvers"],
+    queryFn: () => api<List<Person>>(`/leave-requests/${id}/approvers`),
   });
 }
 
 /** Asks the server whether these dates are possible. It saves nothing. */
-export function useLeaveCheck(dates: LeaveDates | null) {
+export function useLeaveCheck(dates: NewLeaveDates | null) {
   return useQuery({
     queryKey: [...LEAVE_REQUESTS, "check", dates],
     queryFn: () =>
@@ -167,7 +196,7 @@ export function useRequestLeave() {
   const attempt = useRef({ details: "", key: "", id: "" });
 
   return useMutation({
-    mutationFn: async (details: LeaveDates & { note: string | null }) => {
+    mutationFn: async (details: NewLeaveDates & { note: string | null }) => {
       const same = JSON.stringify(details);
       if (attempt.current.details !== same) {
         attempt.current = { details: same, key: crypto.randomUUID(), id: "" };
@@ -186,6 +215,31 @@ export function useRequestLeave() {
       client.invalidateQueries({ queryKey: LEAVE_BALANCE });
       client.invalidateQueries({ queryKey: LEAVE_REQUESTS });
     },
+  });
+}
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: NOTIFICATIONS,
+    queryFn: () => api<List<Notification>>("/notifications"),
+    // Other people cause these, so look again now and then.
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/notifications/${id}/read`, { method: "POST" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: NOTIFICATIONS }),
+  });
+}
+
+export function useAuditHistory() {
+  return useQuery({
+    queryKey: ["audit"],
+    queryFn: () => api<List<AuditRecord>>("/audit"),
+    staleTime: 0,
   });
 }
 

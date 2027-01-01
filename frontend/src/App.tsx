@@ -6,10 +6,13 @@ import { createQueryClient, useMe } from "./api/queries";
 import { LoadError } from "./components/Messages";
 import { Shell } from "./components/Shell";
 import { AccountsPage } from "./features/accounts/AccountsPage";
+import { AuditPage } from "./features/audit/AuditPage";
 import { ChangePasswordPage, FirstPasswordPage } from "./features/auth/ChangePasswordPage";
 import { SignInPage } from "./features/auth/SignInPage";
+import { AllLeavePage } from "./features/leave/AllLeavePage";
 import { ApprovalsPage } from "./features/leave/ApprovalsPage";
 import { LeavePage } from "./features/leave/LeavePage";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { PayrollPage } from "./features/payroll/PayrollPage";
 import { PoliciesPage } from "./features/policies/PoliciesPage";
 import { PolicyPage } from "./features/policies/PolicyPage";
@@ -48,6 +51,9 @@ function Screens() {
         <Route path="/" element={<ProfilePage me={me} />} />
         <Route path="/leave" element={<LeavePage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
+        <Route path="/everyones-leave" element={<AllLeavePage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/audit" element={<AuditPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
         <Route path="/policies" element={<PoliciesPage me={me} />} />
         <Route path="/policies/:id" element={<PolicyPage me={me} />} />

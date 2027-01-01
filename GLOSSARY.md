@@ -50,6 +50,14 @@ _Avoid_: Response, result
 A **Decision** made by an HR administrator in place of the **Approver**, always with a reason.
 _Avoid_: Force approve, escalation
 
+**Change of dates**:
+A new **Leave request** that names the one it replaces.
+_Avoid_: Edit, reschedule
+
+**Notification**:
+A short note inside the app that something happened to a **Leave request**.
+_Avoid_: Message (that belongs to a chat), alert, email
+
 ## Knowledge and support
 
 **Policy**:

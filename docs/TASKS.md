@@ -1,6 +1,6 @@
 # Tasks
 
-Work from top to bottom. Step 5 sits after step 7 on purpose: 4 (MVP), 6 (policy search), 7 (assistant), 5 (leave extras), 8 (leave by chat), 8B (judge the whole run), then 9 onwards. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
+Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in step 6. Each task says what to build and how you know it is finished. Codes in brackets point to the course specification: `BR` is a business rule, `J` is a user journey, `M` is a success measure and `D` is a demo item. The [last section](#where-each-requirement-is-covered) lists them all.
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
@@ -81,10 +81,24 @@ Screens stay basic: one list and one form each. Charts, email, file upload and r
 
 **Check it all**
 
-- [ ] **4.18 Test every role.** Try each service as each role. *Done when allowed and denied results match the matrix.*
-- [ ] **4.19 Test the whole journey.** One automated test: Sara requests leave, Maya approves it, Sara sees "Approved". *Done when it also shows that too few days is refused with a reason, Omar can't open Sara's request, and Sara can't approve her own.*
+- [x] **4.18 Test every role.** Try each service as each role. *Done when allowed and denied results match the matrix.*
+- [x] **4.19 Test the whole journey.** One automated test: Sara requests leave, Maya approves it, Sara sees "Approved". *Done when it also shows that too few days is refused with a reason, Omar can't open Sara's request, and Sara can't approve her own.*
 
 **Step check:** the same journey works in the browser. **Milestone: stop here and try every role before any AI is added.**
+
+## Step 5: Leave extras, without AI
+
+No AI here. Step 8 uses withdraw and change dates.
+
+- [x] **5.1 Withdraw a request.** Return the reserved days. *Done when the balance is correct afterwards.*
+- [x] **5.2 Change the dates.** A new request replaces the old one. *Done when a rejected change leaves approved leave as it was.* [BR-04]
+- [x] **5.3 Add the HR override.** Needs the HR role and a reason. *Done when an empty reason is refused and an audit record is saved.* [BR-08]
+- [x] **5.4 Let HR assign an approver.** For requests that nobody can approve yet. *Done when HR can't assign the person who asked.* [BR-03]
+- [x] **5.5 Add notifications inside the app.** Tell the employee and the manager. *Done when a decision creates one notification for the employee.*
+- [x] **5.6 Show team leave.** Managers see their direct reports' leave. *Done when nobody else's appears.* [BR-03]
+- [x] **5.7 Show the audit history.** HR sees HR events, and the system administrator sees account events. *Done when both are read-only.*
+
+**Step check:** a rejected date change leaves the approved leave as it was, and an override without a reason is refused.
 
 ## Step 6: Policy search, where AI starts
 
@@ -125,20 +139,6 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
   - Decide together before building: which details are useful to show, and how they arrive. The starting idea is the `data-step` parts of the chat stream in [API.md](API.md#chat-steps-7-and-8), saved as traces by 7.13, so live and reopened chats show the same steps.
 
 **Step check:** journeys A and C work in the browser.
-
-## Step 5: Leave extras, without AI
-
-Built after step 7, because only step 8 needs it.
-
-- [ ] **5.1 Withdraw a request.** Return the reserved days. *Done when the balance is correct afterwards.*
-- [ ] **5.2 Change the dates.** A new request replaces the old one. *Done when a rejected change leaves approved leave as it was.* [BR-04]
-- [ ] **5.3 Add the HR override.** Needs the HR role and a reason. *Done when an empty reason is refused and an audit record is saved.* [BR-08]
-- [ ] **5.4 Let HR assign an approver.** For requests that nobody can approve yet. *Done when HR can't assign the person who asked.* [BR-03]
-- [ ] **5.5 Add messages inside the app.** Tell the employee and the manager. *Done when a decision creates one message.*
-- [ ] **5.6 Show team leave.** Managers see their direct reports' leave. *Done when nobody else's appears.* [BR-03]
-- [ ] **5.7 Show the audit history.** HR sees HR events, and the system administrator sees account events. *Done when both are read-only.*
-
-**Step check:** a rejected date change leaves the approved leave as it was, and an override without a reason is refused.
 
 ## Step 8: Leave through the assistant
 

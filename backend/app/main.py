@@ -6,7 +6,17 @@ from fastapi import FastAPI, Request, Response
 
 from app.database import make_engine
 from app.errors import AppError, add_error_handlers, to_response
-from app.routes import accounts, auth, leave, payroll, policies, profiles, tickets
+from app.routes import (
+    accounts,
+    audit,
+    auth,
+    leave,
+    notifications,
+    payroll,
+    policies,
+    profiles,
+    tickets,
+)
 from app.services.sign_in import AttemptLimiter
 from app.settings import Settings, load_settings
 
@@ -57,6 +67,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(payroll.router)
     app.include_router(tickets.router)
     app.include_router(policies.router)
+    app.include_router(notifications.router)
+    app.include_router(audit.router)
     return app
 
 

@@ -24,6 +24,7 @@ class Action(StrEnum):
     LEAVE_REQUEST_DECIDE = "leave_request.decide"
     LEAVE_REQUEST_ASSIGN_APPROVER = "leave_request.assign_approver"
     LEAVE_REQUEST_OVERRIDE = "leave_request.override"
+    NOTIFICATION_READ = "notification.read"
     PAYROLL_READ = "payroll.read"
     TICKET_CREATE = "ticket.create"
     TICKET_READ = "ticket.read"
@@ -82,6 +83,7 @@ MATRIX: dict[Action, dict[Role, Scopes]] = {
     Action.LEAVE_REQUEST_DECIDE: _row(NO, ASSIGNED_NEVER_OWN, ASSIGNED_NEVER_OWN, NO),
     Action.LEAVE_REQUEST_ASSIGN_APPROVER: _row(NO, NO, ALL_EXCEPT_OWN, NO),
     Action.LEAVE_REQUEST_OVERRIDE: _row(NO, NO, ALL_EXCEPT_OWN, NO),
+    Action.NOTIFICATION_READ: EVERYONES_OWN,
     Action.PAYROLL_READ: EVERYONES_OWN,
     Action.TICKET_CREATE: EVERYONES_OWN,
     Action.TICKET_READ: _row(OWN, OWN, ALL, OWN),

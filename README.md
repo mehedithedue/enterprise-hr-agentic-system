@@ -2,7 +2,7 @@
 
 An HR assistant that answers policy questions with sources, looks up your own records, and prepares leave requests. **People keep every decision:** the assistant has no way to approve anything.
 
-> **Status:** step 3 of 18 is done. Step 4 has started: you can sign in, change your contact details, see your leave balance and payroll, ask for leave, approve or reject it as the approver, send HR a ticket, read and search policies and their PDFs, and manage accounts as the system administrator. Permissions and the audit history work underneath. There is no assistant yet.
+> **Status:** steps 1 to 5 of 18 are done. The HR app works without AI: leave from request to decision, payroll, policies as PDFs, support tickets, notifications, accounts and the audit history, all behind one set of permissions. Next comes step 6, where the AI starts.
 
 This is a learning project with made-up data only. Don't use it with real employee information.
 
@@ -30,9 +30,9 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 |---|---|---|
 | `sara@example.com` | Employee | Own profile, leave, payroll and tickets |
 | `omar@example.com` | Employee | The same for their own records |
-| `maya@example.com` | Manager | The same for their own records, and leave to approve |
-| `hana@example.com` | HR administrator | The same for their own records, leave to approve, everyone's tickets, adding policies, and changing who reads them |
-| `alex@example.com` | System administrator | The same for their own records, accounts, and changing who reads a policy |
+| `maya@example.com` | Manager | The same for their own records, leave to approve, and the team's leave |
+| `hana@example.com` | HR administrator | The same for their own records, everyone's leave and tickets, adding policies, changing who reads them, and the audit history |
+| `alex@example.com` | System administrator | The same for their own records, accounts and their audit history, and changing who reads a policy |
 
 The password is public because the people are made up, so don't put this app on the internet with these accounts. If you change one of these passwords, `make db` or `make dev` puts it back.
 

@@ -3,9 +3,10 @@ from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import ForeignKey, String, Text, event
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, HasId, UtcDateTime, one_of
+from app.models.people import Employee
 
 
 class AuditResult(StrEnum):
@@ -26,6 +27,7 @@ class AuditRecord(HasId, Base):
     record_id: Mapped[UUID | None]
     result: Mapped[AuditResult] = mapped_column(one_of(AuditResult, "result"))
     reason: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[Employee | None] = relationship()
 
 
 @event.listens_for(AuditRecord, "before_update")

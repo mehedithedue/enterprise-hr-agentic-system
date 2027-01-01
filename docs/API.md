@@ -2,7 +2,7 @@
 
 What the frontend sends and what the backend answers. [RULES.md](RULES.md) says who may call each route.
 
-Built so far: health, sign-in, accounts, employee information except `GET /api/team`, support tickets, policies as text, and leave requests from asking to a decision. Each section names the step that builds it.
+Built so far: health, sign-in, accounts, employee information, support tickets, policies, leave requests, notifications and the audit history. Each section names the step that builds it.
 
 ## Rules for every route
 
@@ -37,11 +37,11 @@ Every error has the same shape:
 | 403 | `password_change_required` | A temporary password must be changed first |
 | 403 | `wrong_origin` | The request came from another website |
 | 404 | `not_found` | It doesn't exist, or it isn't yours to see |
-| 409 | `invalid_status_change`, `already_answered` | The record has moved on |
+| 409 | `invalid_status_change`, `leave_started`, `already_answered` | The record has moved on |
 | 409 | `email_taken`, `account_exists` | Another account already uses it |
 | 409 | `policy_exists` | This policy already has that version |
 | 422 | `invalid_input`, `reason_required` | A field is missing or wrong |
-| 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days` | A leave rule failed |
+| 422 | `insufficient_balance`, `overlapping_request`, `date_in_past`, `crosses_year_end`, `no_working_days`, `cannot_change` | A leave rule failed |
 | 429 | `too_many_attempts` | Too many requests or sign-in attempts |
 | 500 | `internal_error` | A bug. Details are only in the server log |
 | 503 | `assistant_unavailable` | The model or a service is down |
@@ -106,7 +106,6 @@ A session lasts 12 hours. Changing a password needs at least 12 characters and s
 | `PATCH /api/me/contact` | Sends `phone` or `address`. Returns the profile |
 | `GET /api/me/leave-balance?year=2027` | Balance for each leave type |
 | `GET /api/me/payroll?period=2026-12` | One summary. Without `period`, the latest |
-| `GET /api/team` | Direct reports. Built in step 5 with team leave |
 | `GET /api/employees/{id}/profile` | Same as `/me/profile`. `phone` and `address` are `null` when the reader may not see them |
 | `GET /api/employees/{id}/leave-balance?year=2027` | Same as `/me/leave-balance` |
 
@@ -170,19 +169,18 @@ There is no route for another person's payroll, and no route that changes payrol
 
 `category` is `policy`, `leave`, `payroll` or `other`. `status` is `open`, `in_progress` or `resolved`. Numbers start again each year. The list is newest first. The audit history saves which fields changed, never what people wrote.
 
-## Leave requests (step 4, extras in step 5)
-
-Built now: check, create, submit, read one, decide, and the `own` and `assigned` scopes. Step 5 adds `replaces_id`, the `team` and `all` scopes, and the withdraw, approver and override routes.
+## Leave requests (steps 4 and 5)
 
 | Route | Sends | Returns |
 |---|---|---|
-| `POST /api/leave-requests/check` | `leave_type`, `start_date`, `end_date` | Working days and problems. Saves nothing |
-| `POST /api/leave-requests` | Same, plus optional `note` and `replaces_id` | Request with status `draft` |
+| `POST /api/leave-requests/check` | `leave_type`, `start_date`, `end_date`, optional `replaces_id` | Working days and problems. Saves nothing |
+| `POST /api/leave-requests` | Same, plus optional `note` | Request with status `draft` |
 | `GET /api/leave-requests?scope=own` | `scope`: `own`, `team`, `assigned` or `all` | List |
 | `GET /api/leave-requests/{id}` | Nothing | Request |
 | `POST /api/leave-requests/{id}/submit` | `Idempotency-Key` header | Request |
 | `POST /api/leave-requests/{id}/withdraw` | Nothing | Request |
 | `POST /api/leave-requests/{id}/decision` | `decision`, optional `comment` | Request |
+| `GET /api/leave-requests/{id}/approvers` | Nothing | The people HR can choose from |
 | `POST /api/leave-requests/{id}/approver` | `approver_id` | Request |
 | `POST /api/leave-requests/{id}/override` | `decision`, `reason` | Request |
 
@@ -192,9 +190,9 @@ Built now: check, create, submit, read one, decide, and the `own` and `assigned`
 
 **Sending the same `Idempotency-Key` twice returns the first result.** A double click or a retry can't create a second submission, even from a second draft. Sending an already sent request with another key gives `409 invalid_status_change`.
 
-Creating and submitting both check the leave rules. When one fails, the error's `code` is the first problem and its `message` lists all of them. `scope=own` shows only requests that were sent, latest leave first, so no drafts. `scope=assigned` shows what is waiting for the person's decision, soonest leave first, and is `403` for roles that never decide.
+Creating and submitting both check the leave rules. When one fails, the error's `code` is the first problem and its `message` lists all of them. `scope=own` shows only requests that were sent, latest leave first, so no drafts. `scope=assigned` shows what is waiting for the person's decision, soonest leave first, and is `403` for roles that never decide. `scope=team` shows direct reports' leave that is waiting or approved and hasn't ended, soonest first. `scope=all` shows every sent request, latest leave first, for HR. Both give `404` to a role that can't see other people's leave.
 
-A decision is final: a second one gives `409 invalid_status_change`. Approving checks the balance again, and rejecting doesn't.
+A decision is final for the approver: a second one gives `409 invalid_status_change`. Only HR can change it, with an override. Approving checks the balance again, and rejecting doesn't.
 
 ```json
 {
@@ -207,12 +205,16 @@ A decision is final: a second one gives `409 invalid_status_change`. Approving c
   "note": null,
   "requester": { "id": "0b6f...", "name": "Sara Khan" },
   "approver": { "id": "77aa...", "name": "Maya Chen" },
+  "replaces": null,
   "decision": null,
+  "actions": ["withdraw", "change_dates"],
   "submitted_at": "2026-12-30T14:05:00Z"
 }
 ```
 
-After a decision, `decision` holds `decided_by`, `decided_at`, `comment` and `is_override`.
+After a decision, `decision` holds `decided_by`, `decided_at`, `comment` and `is_override`. For a change of dates, `replaces` holds the `id`, `start_date` and `end_date` of the earlier request.
+
+`actions` lists what this person can do with it now: `withdraw`, `change_dates`, `decide`, `assign_approver`, `override_approve` and `override_reject`. Screens show a button for each. The server checks again when one is pressed.
 
 The check route returns every problem at once, so the person can fix them together:
 
@@ -229,15 +231,17 @@ The check route returns every problem at once, so the person can fix them togeth
 }
 ```
 
-## Messages and audit (step 5)
+## Notifications and audit history (step 5)
 
 | Route | Returns |
 |---|---|
-| `GET /api/notifications` | Own messages |
+| `GET /api/notifications` | Own notifications, newest first: `id`, `text`, `created_at` and `read` |
 | `POST /api/notifications/{id}/read` | `204` |
-| `GET /api/audit?action=&person_id=&from=&to=` | Audit records the role may see |
+| `GET /api/audit` | The newest 200 records the role may see |
 
-An audit record has `at`, `actor`, `action`, `record_type`, `record_id`, `result` (`allowed`, `denied` or `failed`) and `reason`. No route changes or deletes one.
+The approver gets a notification when leave is sent to them or withdrawn. The employee gets one for each decision, and an override also tells the approver. Nobody is told about their own action.
+
+An audit record has `id`, `at`, `actor`, `action`, `record_type`, `record_id`, `result` (`allowed`, `denied` or `failed`) and `reason`. No route changes or deletes one.
 
 ## Policies (step 4, files and search by meaning in step 6)
 
