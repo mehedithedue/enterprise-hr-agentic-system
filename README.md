@@ -37,7 +37,7 @@ Everyone's password is `hr-demo-2026`. The sign-in page lists these accounts too
 
 The password is public because the people are made up, so don't put this app on the internet with these accounts. If you change one of these passwords, `make db` or `make dev` puts it back.
 
-The key is for policy search. Without one, the app stops and says so. The tests never use it.
+The key is for policy search and the assistant's model. Without one, the app stops and says so. The tests never use it.
 
 ### Use another AI provider
 
@@ -48,7 +48,7 @@ AI_PROVIDER=groq
 GROQ_API_KEY=...
 ```
 
-| `AI_PROVIDER` | Policy search uses | The judge uses |
+| `AI_PROVIDER` | Policy search uses | The assistant and the judge use |
 |---|---|---|
 | `openai` | `text-embedding-3-small` | `gpt-5.5` |
 | `gemini` | `gemini-embedding-001` | `gemini-3.8-flash` |
@@ -57,8 +57,9 @@ GROQ_API_KEY=...
 
 - **The model on this computer** needs no key and no credit. The first use downloads about 80 MB.
 - **After a change, `make dev` embeds the policies again,** because numbers from two models can't be compared.
-- **`EMBEDDING_MODEL` and `JUDGE_MODEL`** choose one model by itself. They win over `AI_PROVIDER`, so remove them from `.env` if you want one line to switch everything.
+- **`EMBEDDING_MODEL`, `CHAT_MODEL` and `JUDGE_MODEL`** choose one model by itself. They win over `AI_PROVIDER`, so remove them from `.env` if you want one line to switch everything.
 - **`EMBEDDING_BACKUP=local:all-MiniLM-L6-v2`** keeps policy search working by itself when the main model stops. `make dev` embeds the policies with both models.
+- **`CHAT_BACKUP=gemini:gemini-3.8-flash`** answers in the assistant when its main model stops. Choose another provider than the main one, and fill in its key.
 - **A second key for the same provider** is used by itself when the first is refused or out of credit: `OPENAI_API_KEY=first-key,second-key`.
 
 To add a provider that accepts OpenAI-style requests, add it to `PROVIDERS` and its key to `Settings`, both in `backend/app/settings.py`. Only OpenAI and the model on this computer have been tried for real so far.

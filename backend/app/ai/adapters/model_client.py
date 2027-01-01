@@ -12,7 +12,7 @@ from openai import OpenAI as ApiClient
 from openai import OpenAIError as ApiError
 from pydantic import BaseModel, ValidationError
 
-from app.ai.ports import AIError
+from app.ai.ports import AIError, Message, Reply
 from app.settings import PROVIDERS, Settings, split_model
 
 log = logging.getLogger(__name__)
@@ -66,6 +66,19 @@ class ModelClient:
             raise AIError(f"{self.name} didn't fill in the form")
         return filled
 
+    def reply(self, messages: Sequence[Message]) -> Reply:
+        with self._errors_translated():
+            reply = self._with_a_working_key(
+                lambda client: client.chat.completions.create(
+                    model=self._model,
+                    messages=[{"role": m.role, "content": m.text} for m in messages],
+                )
+            )
+        text = reply.choices[0].message.content if reply.choices else None
+        if not text or not text.strip():
+            raise AIError(f"{self.name} gave an empty answer")
+        return Reply(text, self.name)
+
     def _with_a_working_key[T](self, ask: Callable[[ApiClient], T]) -> T:
         count, start = len(self._clients), self._working
         for tried in range(1, count + 1):
@@ -107,15 +120,15 @@ def _is_about_the_key(error: ApiRefusal) -> bool:
     return wrong_key or error.status_code in KEY_PROBLEMS
 
 
-def connect(settings: Settings, name: str, timeout: float = 20) -> ModelClient:
-    """`name` is such as "gemini:gemini-embedding-001"."""
+def connect(settings: Settings, name: str, timeout: float = 20, retries: int = 2) -> ModelClient:
+    """`name` is such as "gemini:gemini-embedding-001". The time limit is for each try."""
     provider, _ = split_model(name)
     clients = [
         ApiClient(
             api_key=key,
             base_url=PROVIDERS[provider].address,
             timeout=timeout,  # Someone is waiting. The library's own limit is 10 minutes.
-            max_retries=2,
+            max_retries=retries,
         )
         for key in settings.keys_of(provider)
     ]

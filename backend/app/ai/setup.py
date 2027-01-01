@@ -3,6 +3,7 @@
 from app.ai.adapters.chroma_store import chroma_at, temporary_chroma
 from app.ai.adapters.local_embedder import local_embedder
 from app.ai.adapters.model_client import connect
+from app.ai.agent.answering import AnsweringModel
 from app.ai.evals.judge import Judge
 from app.ai.ports import Embedder
 from app.ai.rag.embedding.index import PolicyIndex
@@ -35,3 +36,12 @@ def make_judge(settings: Settings) -> Judge:
     if not settings.keys_of(provider):
         raise SystemExit(f"{provider.upper()}_API_KEY is empty in .env, but JUDGE_MODEL needs it")
     return Judge(connect(settings, settings.judge_model, timeout=60))  # Nobody is waiting
+
+
+def make_answering_model(settings: Settings) -> AnsweringModel:
+    """Someone is waiting, so each model gets one retry and not two."""
+    backup = settings.chat_backup
+    return AnsweringModel(
+        connect(settings, settings.chat_model, retries=1),
+        backup=connect(settings, backup, retries=1) if backup else None,
+    )

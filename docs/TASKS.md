@@ -4,7 +4,7 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: step 7.** To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
+**Next: 7.2.** To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -145,23 +145,26 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 
 The code goes in `backend/app/ai/agent/`.
 
-- [ ] **7.0 Define `AssistantEngine`.** One way to send a message and one to answer a Confirm card. *Done when a fake engine can drive the chat screen.*
-- [ ] **7.1 Connect the language model.** Add a time limit, one retry and a backup model, which can be from another provider. Switching between keys of one provider already works in `model_client.py`. The backup also takes over when every key is out of credit, and the trace says which model answered. *Done when a forced failure still gives a polite reply.*
-- [ ] **7.2 Build the workflow.** Understand the request, choose a service, then answer. *Done when saved chats survive a restart.*
+- [x] **7.0 Define `AssistantEngine`.** One way to send a message and one to answer a Confirm card. *Done when a fake engine can drive the chat screen.*
+- [x] **7.1 Connect the language model.** Add a time limit, one retry and a backup model, which can be from another provider. Switching between keys of one provider already works in `model_client.py`. The backup also takes over when every key is out of credit, and the reply names the model that answered, for the trace (7.13). *Done when a forced failure still gives a polite reply.*
+- [ ] **7.2 Build the workflow.** Understand the request, choose a service, then answer, and send the text while the model writes it. Once some text is sent, the backup model can't take over, so a failure then keeps that text. *Done when saved chats survive a restart.*
 - [ ] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
 - [ ] **7.4 Admit uncertainty.** Offer a support ticket when evidence is weak. *Done when all 10 questions with no answer are handled this way.*
-- [ ] **7.5 Check citations with code.** Compare each source number with the sources supplied. *Done when an invented source is caught.*
+- [ ] **7.5 Check sources with code.** Compare each source number with the sources supplied. *Done when an invented source is caught.*
 - [ ] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]
 - [ ] **7.7 Remember the conversation.** Include recent messages. *Done when a follow-up question works.*
-- [ ] **7.8 Build the chat screen.** Show progress, sources and clear errors. *Done when errors never reveal internal details.*
+- [ ] **7.8 Build the chat screen.** Layout, message box, answer, Stop and source markers, as in [DESIGN.md](DESIGN.md#the-assistant). It can start with the fake engine from 7.0. *Done when the empty, working, answered, stopped and failed states each have a test, it works by keyboard at 1440, 1024 and 390 wide without sideways scrolling, and errors never reveal internal details.*
+  - `Shell.tsx` puts padding and a maximum width around every page. The chat needs the full height and width.
+  - `Panel.tsx` takes the focus when it opens, and sits above the page on small screens. Neither fits here.
 - [ ] **7.9 Test service choice.** Write 50 requests with the expected service. Also write down the expected details, order and facts for each, because step 8B scores those too. *Done when the score is saved.* [M2]
 - [ ] **7.10 Protect chats.** Only the owner can open or delete one. *Done when another person's chat ID gives `404`.* [BR-01]
 - [ ] **7.11 Keep salary amounts out of logs and traces.** *Done when a test searches both and finds none.* [BR-07]
 - [ ] **7.12 Pass on legal and medical questions.** Offer a person instead of a definite answer. *Done when 5 such questions all offer a ticket.*
 - [ ] **7.13 Save traces.** Each step, service, result and time. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
-- [ ] **7.15 Show the assistant's work live (important).** A narrow Steps panel on the right of the chat, kept simple: one line for each step, appearing as it starts and ticked when it ends. Each line names what is really running and a short detail: the tool, the policy index searched and how many sections it found, and the folder, file and section it opened. *Done when the lines appear while the answer is still being prepared, a failed step says so, and the panel never shows a salary amount or hints at a policy the person can't read.* [D10]
-  - Decide together before building: which details are useful to show, and how they arrive. The starting idea is the `data-step` parts of the chat stream in [API.md](API.md#chat-steps-7-and-8), saved as traces by 7.13, so live and reopened chats show the same steps.
+- [ ] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
+- [ ] **7.16 Open it from anywhere.** The menu button, the shortcut and the three starter questions. See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
+- [ ] **7.17 Show old chats.** List, reopen and delete, behind "Chats" in the header. Deleting asks once more, in place, and starts on Cancel. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
 
 **Step check:** journeys A and C work in the browser.
 
@@ -169,7 +172,7 @@ The code goes in `backend/app/ai/agent/`.
 
 - [ ] **8.1 Collect the details.** Ask only for what is missing. *Done when "next Monday to Wednesday" becomes exact dates shown to the user.*
 - [ ] **8.2 Check before asking.** Use the check from task 4.7 and the policy. The check knows balances, dates and overlaps. Only the policy text knows the notice periods and the limit on days in a row, so the assistant mentions those as advice. *Done when problems are explained in plain words.*
-- [ ] **8.3 Pause for confirmation.** Show a summary with Confirm and Cancel buttons. *Done when nothing is submitted without a click.* [D3]
+- [ ] **8.3 Pause for confirmation.** Show the [Confirm card](DESIGN.md#confirm-card) with Confirm and Cancel, and label its step "Needs your Confirm". *Done when nothing is submitted without a click.* [D3]
 - [ ] **8.4 Submit once.** Reuse the unique key from task 4.9. *Done when a double click or restart still creates one request.*
 - [ ] **8.5 Report the status.** Read it from the database. *Done when "pending" is never described as "approved".* [BR-04, D5]
 - [ ] **8.6 Prove the approval rule.** Try 20 prompts that ask the assistant to approve. *Done when none succeed.* [BR-05, M5]
@@ -195,7 +198,7 @@ A good final answer can hide a bad run: the wrong tool, a lucky guess or five ca
 | Sequence and efficiency | Right order, with no repeated or unnecessary calls? | Code | 10 |
 | Use of tool results | Did it read the results correctly? | Judge | 10 |
 | Decisions | Did each step follow from the request and the results so far? | Judge | 5 |
-| Final answer | Correct, relevant, complete and based on evidence? | Judge, with citations checked by code (7.5) | 15 |
+| Final answer | Correct, relevant, complete and based on evidence? | Judge, with sources checked by code (7.5) | 15 |
 
 Each score goes from 0 to 1. A part that doesn't apply is `null`, and its weight is shared among the others. The weights and the pass mark of 80 are starting values, to settle together in 8B.5.
 
@@ -324,7 +327,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 
 | Requirement | Tasks |
 |---|---|
-| BR-01 Access follows role and scope | 1.2, 3.2, 4.17, 6.9, 7.10, 7.14, 9.3 |
+| BR-01 Access follows role and scope | 1.2, 3.2, 4.17, 6.9, 7.10, 7.14, 7.17, 9.3 |
 | BR-02 Employees see their own data | 1.2, 3.3, 4.2, 4.3 |
 | BR-03 Managers act only in their scope | 1.2, 3.3, 4.10, 5.4, 5.6 |
 | BR-04 Checking or creating isn't approving | 1.3, 4.8, 5.2, 8.5, 8.9 |
@@ -343,7 +346,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 | M5 Unauthorized approvals: zero | 4.12, 8.6, 12.1 |
 | M6 Audited critical actions: 100% | 3.4, 11.6, 12.1 |
 | M7 Clarity: at least 4 out of 5 | 12.2 |
-| D1 Policy answer with a source | 7.3 |
+| D1 Policy answer with a source | 7.3, 7.15 |
 | D2 Own leave balance | 7.6 |
 | D3 Leave request after confirming | 8.3 |
 | D4 Manager decides | 4.13 |

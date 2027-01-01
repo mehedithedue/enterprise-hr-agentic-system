@@ -110,6 +110,10 @@ _Avoid_: Bot, agent (when you mean the whole part)
 An agent inside an **Engine** that handles one topic and has only that topic's tools.
 _Avoid_: Sub-bot, worker
 
+**Step**:
+One thing the assistant did for an answer, such as searching the policies, shown with its result and time.
+_Avoid_: Trace line, event, thought
+
 **Pending action**:
 Something the assistant prepared that waits for the person to press Confirm.
 _Avoid_: Draft (that is a **Leave request** status), approval

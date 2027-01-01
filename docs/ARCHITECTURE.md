@@ -19,7 +19,7 @@ It is compared with the code and updated with every part we build.
 | Policies: HR adds and publishes them, everyone reads them and searches by meaning, words and metadata | |
 | Permissions and audit history behind all of it | |
 
-The only AI so far is in policy search: a model turns text into numbers, so that we can compare meanings. Nothing writes answers yet.
+The only AI people can use so far is in policy search: a model turns text into numbers, so that we can compare meanings. The assistant's language model and its stream to the browser are built and tested, but no route or screen uses them yet.
 
 ## The big picture
 
@@ -59,11 +59,15 @@ Each layer has one job, and only talks to the next one:
 
 ```
 ai/
-  ports.py        our own interfaces: Embedder, FormModel, VectorStore
+  ports.py        our own interfaces: Embedder, ChatModel, FormModel, VectorStore
   setup.py        chooses the adapters
   adapters/       one file for each outside product
     model_client.py      the only place that calls a model
     chroma_store.py
+  agent/          the assistant
+    engine.py            what every engine must do, and the parts an answer is made of
+    stream.py            those parts -> the stream the browser reads
+    answering.py         main model, backup, polite reply
   rag/            finding the right policy text
     chunking/            PDF -> sections -> chunks with metadata
     embedding/           chunks -> numbers in the vector database, and `make index`
@@ -392,6 +396,41 @@ The backup works because every policy is embedded by both models beforehand, eac
 
 **`make index` embeds only what changed,** and `make dev` runs it at the start. A chunk's ID is made from its content, so new text, new metadata or another way of chunking is noticed, and only those policies are embedded again. It also clears what is left of retired policies. Each model has its own collection, because numbers from two models can't be compared.
 
+### The engine and its stream
+
+An **engine** turns a message into an answer. `AssistantEngine` has two methods, `run()` for a message and `resume()` for the answer to a Confirm card. There is no real engine yet, only a fake one in the tests.
+
+```
+ engine        yields parts in our own words: Step, Source, Text, ConfirmCard, Failed ...
+   |           one at a time, as the work happens
+ stream.py     adds the start, the end and the JSON that the browser's library expects
+   |
+ browser       draws each part as it arrives
+```
+
+- **An engine is made for one signed-in person,** like a service. Neither method has a place to name someone else.
+- **Only `stream.py` knows the browser's format.** So the plain Python engine and the LangGraph one can't send it differently.
+- **A step has a fixed set of facts for each tool.** A payroll step has a field for the pay period and none for an amount, so a salary can't slip in by mistake.
+- **A bug in an engine ends politely.** The browser gets the same sentence as when no model answers. The log gets the kind of error and where it happened, never its text.
+- **Stop closes the connection, and the response then closes the engine.** Without that last part the engine would wait in memory, and couldn't save the answer as stopped.
+
+### The assistant's model
+
+`AnsweringModel.reply()` takes the conversation and always gives a reply:
+
+```
+ CHAT_MODEL    up to 20 seconds, one retry, then the next key if the key is the problem
+    | fails
+ CHAT_BACKUP   the same. Best from another provider, so one company's outage can't stop both
+    | fails, or isn't set
+ "I can't answer right now. Please try again in a few minutes. ..."
+```
+
+- **The reply names the model that wrote it,** or none for the polite one. That is how the rest of the code knows that the answer failed, without reading its text.
+- **An empty answer counts as a failure.**
+- **Errors stay inside.** The log gets the model, the kind of error and the status, never the question, the key or the provider's own text.
+- **The backup can take over at any moment,** because every question is sent with the whole conversation. Embeddings can't do that: numbers from two models can't be compared.
+
 ### Searching
 
 ```
@@ -579,6 +618,7 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
+- **A language model that hangs is slow to give up.** With a retry and a backup, the polite reply can take about 80 seconds.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.
 - **A policy can be published before it takes effect.** The page shows the date, but search finds it straight away.
 - **A policy can't be edited.** HR adds a new version instead.

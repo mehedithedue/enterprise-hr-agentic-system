@@ -288,10 +288,88 @@ Publishing needs the embedding model and the vector database. When one doesn't a
 |---|---|
 | `start`, `finish` | The answer begins and ends |
 | `text-start`, `text-delta`, `text-end` | The answer's text |
-| `data-step` | One line in the Steps panel, updated as it runs |
-| `source-document` | One entry in the Sources panel |
-| `tool-input-available`, `tool-approval-request` | The Confirm card |
-| `tool-output-available` | The saved request or ticket, as fields |
-| `error` | A plain message that is safe to show |
+| `data-step` | One line in the Steps panel, updated as it runs. See [Steps](#steps) |
+| `source-document` | One entry in the Sources panel. See [Sources](#sources) |
+| `tool-input-available`, `tool-approval-request` | The [Confirm card](#the-confirm-card) |
+| `tool-output-available` | After Confirm: the saved request or ticket, as fields |
+| `tool-output-denied` | After Cancel: nothing was saved |
+| `error` | A plain message that is safe to show, in `errorText` |
+
+Each part is one line of JSON after `data: `. The stream ends with `data: [DONE]`. A failed answer ends with `error` in place of `finish`, and keeps the text that was already sent.
+
+**A refusal comes before the stream.** Once it starts, the status is already `200`. So a chat that isn't yours gives a normal `404` with the usual error shape, and `error` is only for what goes wrong later.
+
+Don't confuse our steps with the SDK's own `start-step` and `finish-step` parts, which we don't use.
 
 Both engines must send the same parts, so the screen never knows which one is running.
+
+`GET /api/chats` returns `id`, `title` and `updated_at`, latest first. `title` is the first question, shortened. A chat is created with its first message, so opening the page leaves no empty chats behind.
+
+### Steps
+
+```json
+{
+  "type": "data-step",
+  "id": "b81c...",
+  "data": {
+    "tool": "search_policies",
+    "status": "done",
+    "started_at": "2027-01-04T14:05:00Z",
+    "duration_ms": 812,
+    "changes_data": false,
+    "facts": { "mode": "hybrid", "sections_found": 4, "limited": false },
+    "source_ids": ["5f0a..."]
+  }
+}
+```
+
+- `id` is beside `data`, not inside it. Sending the same `id` again **replaces** all of `data`, so every update is complete.
+- `status` is `running`, `done`, `failed` or `stopped`. `duration_ms` is `null` while running.
+- After Stop, the connection is closed and no last update can arrive. The screen marks a running step as stopped, and the server saves the same.
+
+**The server sends facts, and the screen turns them into words.** It builds `facts` from this list and never forwards arguments, results or errors as they are:
+
+| `tool` | Facts |
+|---|---|
+| `search_policies` | `mode`, `sections_found`, `limited` |
+| `get_profile` | None |
+| `get_leave_balance` | `year` |
+| `get_payroll_summary` | `period` |
+| Any tool that failed | Also `problem`: `unavailable` or `timed_out`, and `then`: `tried_again`, `used_backup` or `went_on_without` |
+
+- A fact that isn't known yet is `null`, such as `sections_found` while the search runs.
+- A salary amount is never in a step.
+- Searching for a private policy gives the same facts, counts and words as searching for one that doesn't exist.
+
+### Sources
+
+```json
+{
+  "type": "source-document",
+  "sourceId": "5f0a...",
+  "mediaType": "application/pdf",
+  "title": "Annual Leave and Vacation Policy",
+  "providerMetadata": {
+    "hr": {
+      "policy_id": "4b15...",
+      "code": "HR-LEAVE-001",
+      "version": "1.0",
+      "number": "4",
+      "heading": "Carry-Over Rules",
+      "page": 2
+    }
+  }
+}
+```
+
+Everything of ours goes in `providerMetadata.hr`, because the SDK drops other extra fields. `code` and `number` can be `null`. The screen builds the link from `policy_id` and `page`: `/policies/{policy_id}?page=2`, which already opens the PDF there.
+
+### The Confirm card
+
+`tool-input-available` comes first, with `toolCallId`, `toolName` and `input`, the details to show. Then `tool-approval-request` points to it with the same `toolCallId`. Its `approvalId` is the `action_id` for the route above, and `approvalDescriptor` holds `expires_at`.
+
+### Reopened chats
+
+`GET /api/chats/{id}` returns the messages with the same parts as the stream, so the screen has one way to draw them. Each answer also has `metadata.status`: `done`, `failed` or `stopped`.
+
+Access to every source is checked again. When the person can no longer read one of an answer's policies, that answer comes back without its text, steps and sources, and with `metadata.status` set to `unavailable`.

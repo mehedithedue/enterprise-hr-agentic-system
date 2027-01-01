@@ -23,7 +23,7 @@
 
 - Backgrounds, borders and text are neutral grey. People look at this for a long time.
 - One accent, petrol ink `#0e5a6b`, marks the main action and the current selection. Printed things (the wall planner, the staff card) use it as their ink. Nothing else does.
-- Green, amber and red only mean approved, pending and rejected. A word always goes with the colour.
+- Green and amber only mean approved and pending. Red means rejected, and also marks an error, such as a wrong form field. Words always go with the colour.
 - No gradients, glows, gradient text or emoji.
 
 ## Type, space and icons
@@ -37,10 +37,99 @@
 
 ## Layout
 
-- Menu on the left (256), chat in the middle, Steps and Sources in a narrow panel on the right (280). Steps is a plain vertical list: a tick, the step's name, and one quiet line of detail. On small screens the menu opens from the top bar, and a side panel moves above the list it belongs to.
+- Menu on the left (256), the page in the middle, and a side panel on the right (320) when one is open. On small screens the menu opens from the top bar, and a side panel moves above the list it belongs to. [The assistant](#the-assistant) is the exception: its panel opens over the chat, because above it would push the chat down.
 - One main action per view.
 - The sign-in page is only the logo and the form. While developing, the demo logins are listed below it.
 - An action that takes something away asks once more, in place, and starts on Cancel.
+
+## The assistant
+
+Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone curious sees what was checked, and where the answer came from, in one click.
+
+- **Not a cockpit:** no raw JSON, SQL, token counts, gauges, log stream or wall of badges.
+- **Not a cheap demo:** no bare text box, bouncing dots, robot avatar, sparkle icon, or "Thinking..." with no facts behind it.
+
+```
+ +--------+---------------------------------+------------------+
+ | Menu   | Carrying over leave      Chats  | Steps         x  |
+ |        |                                 | v Searched       |
+ | [Ask]  |      Can I carry over leave?    |   policies 0.8 s |
+ |        |                                 |   4 sections     |
+ |        | Yes, up to 5 days, used by      | v Checked your   |
+ |        | 31 March. [1]                   |   balance  0.1 s |
+ |        | 2 steps, 1 source               | Sources          |
+ |        |                                 | 1 Annual leave   |
+ |        | [ Ask a question        Send ]  |   Carry-Over     |
+ +--------+---------------------------------+------------------+
+```
+
+### Opening it
+
+- The pages are `/assistant` and `/assistant/:chatId`. The normal menu stays, so refresh, Back and links work. No mode switch or floating bubble.
+- "Ask the assistant" is at the top of the menu, under the logo, with a quiet `Ctrl K` or `⌘K`. It is a white raised control, because pages such as My leave already have one petrol main action. On small screens it is in the top bar too.
+- The shortcut works on every signed-in page and puts the cursor in the message box.
+- The button and the shortcut need the `chat.use` permission.
+
+### Layout
+
+| Width | Steps and Sources |
+|---|---|
+| 1280 and more | A third column, 320 wide |
+| 640 to 1279 | Opens over the chat, from the right |
+| Under 640 | Fills the screen |
+
+- The chat uses the full height, and never becomes a narrow strip. Answers are at most 720 wide. The message box stays at the bottom.
+- A panel that opens by itself never takes the cursor out of the message box.
+
+### Empty
+
+- One short heading, one line on what it can do, and three questions as plain rows. Clicking one sends it. A question is hidden when the person lacks its permission.
+  - How much annual leave do I have left?
+  - Can I carry unused leave into next year?
+  - Show my latest payroll summary
+- In step 7 that line says it can only look things up. From step 8 it says nothing is submitted until you press Confirm. It never mentions approving: see [ADR 0002](adr/0002-managers-decide-outside-the-chat.md).
+- No side panel until there is something to show.
+
+### Chat
+
+- The person's message is a quiet `raised` block on the right. The answer is plain text on the page, with no bubble and no avatar.
+- Something changes within 100 ms of sending. While it works, one line names the current step. Afterwards that line becomes "2 steps, 1 source", and opens the panel for that answer.
+- Send becomes Stop while it works. Stop keeps the text so far and marks it "Stopped". It never undoes something already saved. Leaving the page during an answer does the same.
+- The page follows new text only when the person is at the bottom. Otherwise it shows "Jump to latest".
+- Text from the model is untrusted: no raw HTML, no remote images, and no links except ones the app builds.
+- "Chats" in the header opens the old chats. There is no second sidebar. A chat is named after its first question, shortened.
+- An old answer that used a policy the person can no longer read becomes "This answer is no longer available", without its steps and sources. The line is the same whatever the reason.
+
+### Steps and Sources
+
+One panel with two sections, one above the other, and no tabs. It shows the selected answer, which is the newest unless the person chooses another.
+
+- From 1280 wide, it opens when the first step starts. Once closed it stays closed, and the browser remembers that.
+- A step shows what was done, never the model's hidden reasoning. Nothing loops or pulses.
+
+| A step is | It shows |
+|---|---|
+| Running | What is happening now, and the seconds after the first 2 |
+| Done | A plain name, one short result and its time |
+| Failed | What happened and what the assistant did next, in normal text colour. Red only when the whole answer failed |
+| Stopped | That it was stopped |
+
+- There is no "pending" state, because the assistant doesn't know its next steps. Each state has an icon and words, never only a colour.
+- Opening a step shows up to 5 labelled facts chosen for that tool, such as the search mode, sections found, leave year or pay period. [API.md](API.md#steps) has the list.
+- When search was limited, its step says so, and the answer never claims that no policy exists.
+- Only a step that changes data gets a label: "Needs your Confirm".
+- Source markers in the answer are small numbered buttons, at least 24 by 24. Clicking one opens the panel and highlights that source: policy title, policy ID, version, section and page, with a link to the PDF at that page.
+
+### Confirm card
+
+It is in the chat, never in the side panel, and uses the planner strip above. It never looks like an approval and never gets the stamp.
+
+### Keyboard and motion
+
+- Enter sends and Shift+Enter adds a line. Enter doesn't send while an input method is still composing a word.
+- Esc closes the open panel and returns to what opened it. It never leaves the page or stops an answer.
+- The panel takes about 200 ms with `--ease-out`, and only its position and opacity move, never its width.
+- Short updates such as "Searching policies" and "Answer ready" go in one `role="status"` element. Words that stream in are never announced one by one.
 
 ## Words and motion
 

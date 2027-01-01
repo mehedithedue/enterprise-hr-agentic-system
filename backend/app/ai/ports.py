@@ -6,7 +6,7 @@ adapter and one changed line in `setup.py`.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -47,6 +47,28 @@ class FormModel(Protocol):
 
     def fill_in[T: BaseModel](self, instructions: str, text: str, form: type[T]) -> T:
         """Raises AIError when the answer doesn't fit the form."""
+        ...
+
+
+@dataclass(frozen=True)
+class Message:
+    role: Literal["system", "user", "assistant"]
+    text: str
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    model: str | None  # The one that wrote it. None when no model could answer.
+
+
+class ChatModel(Protocol):
+    """A language model that answers a conversation with text."""
+
+    name: str
+
+    def reply(self, messages: Sequence[Message]) -> Reply:
+        """Raises AIError when there is no answer."""
         ...
 
 

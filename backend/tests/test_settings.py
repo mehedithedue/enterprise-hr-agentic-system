@@ -57,6 +57,7 @@ def test_only_the_key_of_the_chosen_provider_is_needed(monkeypatch: pytest.Monke
         load_settings(env_file=None)
 
     monkeypatch.setenv("EMBEDDING_MODEL", "gemini:gemini-embedding-001")
+    monkeypatch.setenv("CHAT_MODEL", "gemini:some-model")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
         load_settings(env_file=None)
@@ -125,6 +126,7 @@ def test_one_setting_switches_every_model(
 
     assert settings.embedding_model.startswith(embedding)
     assert settings.judge_model.startswith(judge)
+    assert settings.chat_model == settings.judge_model
 
 
 def test_one_model_can_still_be_chosen_by_itself(monkeypatch: pytest.MonkeyPatch):
@@ -196,3 +198,31 @@ def test_a_backup_that_is_also_the_main_model_is_left_out(monkeypatch: pytest.Mo
 
     assert settings.embedding_model == "local:all-MiniLM-L6-v2"
     assert settings.embedding_backup == ""
+
+
+@pytest.mark.parametrize("setting", ["CHAT_MODEL", "CHAT_BACKUP"])
+@pytest.mark.parametrize("model", ["some-model", "nobody:model", "local:all-MiniLM-L6-v2"])
+def test_a_chat_model_needs_a_provider_that_can_chat(
+    monkeypatch: pytest.MonkeyPatch, setting: str, model: str
+):
+    monkeypatch.setenv(setting, model)
+
+    with pytest.raises(SystemExit, match=f"{setting}: .*gemini, groq, openai, xai"):
+        load_settings(env_file=None)
+
+
+@pytest.mark.parametrize("setting", ["CHAT_MODEL", "CHAT_BACKUP"])
+def test_a_chat_model_needs_its_key(monkeypatch: pytest.MonkeyPatch, setting: str):
+    monkeypatch.setenv(setting, "groq:some-model")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+
+    with pytest.raises(SystemExit, match=f"GROQ_API_KEY is empty, but {setting}"):
+        load_settings(env_file=None)
+
+
+def test_a_chat_backup_is_optional_and_never_the_main_model(monkeypatch: pytest.MonkeyPatch):
+    assert load_settings(env_file=None).chat_backup == ""
+
+    monkeypatch.setenv("CHAT_MODEL", "openai:some-model")
+    monkeypatch.setenv("CHAT_BACKUP", "openai:some-model")
+    assert load_settings(env_file=None).chat_backup == ""

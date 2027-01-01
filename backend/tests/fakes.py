@@ -1,11 +1,13 @@
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from math import hypot, sumprod
+from typing import Literal
 from uuid import UUID
 from zlib import crc32
 
 from pydantic import BaseModel
 
-from app.ai.ports import AIError, Match, Vector
+from app.ai.agent.engine import Part
+from app.ai.ports import AIError, Match, Message, Reply, Vector
 from app.ai.rag.retrieval.hybrid_search import words_of
 
 SAME_MEANING = {"holiday": "vacation", "leftover": "unused"}
@@ -47,6 +49,52 @@ class FakeModel:
         if self._fails_on and self._fails_on in text:
             raise AIError("The fake is broken")
         return form.model_validate(self._answer.model_dump())
+
+
+class FakeChatModel:
+    """Stands in for a model that writes an answer. It always gives the same one."""
+
+    def __init__(self, name: str = "fake:chat", answer: str = "Hello.") -> None:
+        self.name = name
+        self._answer = answer
+        self.asked: list[Sequence[Message]] = []
+        self.broken = False
+
+    def reply(self, messages: Sequence[Message]) -> Reply:
+        self.asked.append(messages)
+        if self.broken:
+            raise AIError("The fake is broken")
+        return Reply(self._answer, self.name)
+
+
+class FakeEngine:
+    """Stands in for the assistant. It plays the parts it was given. An exception is raised."""
+
+    def __init__(self, *parts: Part | Exception) -> None:
+        self._parts = parts
+        self.asked: list[tuple[UUID | str, ...]] = []
+        self.played = 0
+        self.ended = False
+
+    def run(self, chat_id: UUID, text: str) -> Generator[Part]:
+        self.asked.append((chat_id, text))
+        return self._play()
+
+    def resume(
+        self, chat_id: UUID, action_id: UUID, answer: Literal["confirm", "cancel"]
+    ) -> Generator[Part]:
+        self.asked.append((chat_id, action_id, answer))
+        return self._play()
+
+    def _play(self) -> Generator[Part]:
+        try:
+            for part in self._parts:
+                if isinstance(part, Exception):
+                    raise part
+                self.played += 1
+                yield part
+        finally:
+            self.ended = True
 
 
 class FakeVectorStore:

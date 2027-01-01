@@ -16,6 +16,7 @@ The course specification describes what the system should do and leaves the tech
 | AI provider | A setting, written as `provider:model`. The `openai` library is the client for all of them, with another address and key | Gemini, Groq and xAI accept the same requests as OpenAI, so changing provider changes no code. Embeddings and chat get a setting each, because a provider can be good at one and not have the other | Decided |
 | Changing provider | One line, `AI_PROVIDER`. A provider without an embedding model gets a small one that runs on this computer | Work goes on when one company's credit is used up. With the 40 questions and hybrid search, it had the right section in the top 5 for 25 of 30, and the OpenAI model for 26 | Decided |
 | When the embedding model is down | A backup model with its own vectors, then words and metadata only, marked as limited | Search goes on by itself, and nobody reads "nothing found" as "no such policy" | Decided |
+| When the chat model is down | One retry, then `CHAT_BACKUP`, then a polite reply | An answer a little later is better than an error. The backup is a setting, because it needs a second company's key | Decided |
 | AI libraries | No Pydantic AI or LiteLLM in Part A. Pydantic itself checks the settings | Pydantic AI would write the agent loop that we want to write by hand first. See [ADR 0001](adr/0001-build-the-ai-layer-twice.md) | Decided |
 | Adding policies | HR uploads a PDF and chooses who can read it | The permission is saved in the database, never in a folder or file name, so it can change without moving a file | Decided |
 | Vector database | Chroma, run as a local server | A real vector database to learn with, installed with Python. pgvector can replace it after a move to PostgreSQL. See [ADR 0003](adr/0003-adapters-for-ai-services.md) | Decided |
@@ -31,6 +32,8 @@ The course specification describes what the system should do and leaves the tech
 | Reading PDFs | `pypdf` | Plain Python with nothing else to install | Decided |
 | Showing PDFs | `react-pdf`, loaded only when needed | Works the same on phones, and a source in chat can later open the right page | Decided |
 | Chat screen | Vercel AI SDK's `useChat`, on that screen only | Handles streaming and the Confirm card. A small hook of ours can replace it | Decided |
+| Where the assistant is | Its own page, `/assistant`, with the normal menu beside it | Refresh, Back and links work, and there is room for the steps and sources. A floating bubble has neither | Decided |
+| What the Steps panel gets | Safe facts from a fixed list for each tool, never raw arguments, results or errors | A raw payload could show a salary, a private policy or an internal error. A fixed list can only show what we chose | Decided |
 | Traces | Our own database rows | Outside tracing services would receive chat data | Decided |
 | Sign-in | Email and password, with the session kept on the server. No registration: a system administrator creates accounts | A company gives out its own accounts, and the model never handles identity | Decided |
 
