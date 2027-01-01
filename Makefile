@@ -1,8 +1,13 @@
-.PHONY: install db index eval eval-answers dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
+.PHONY: install voice db index eval eval-answers dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
 
 install:
 	cd backend && uv sync
 	cd frontend && npm install
+	$(MAKE) voice
+
+# Downloads the files for asking by voice, about 37 MB. They run in the browser. Safe to run again.
+voice:
+	cd frontend && node scripts/get-voice.mjs
 
 # Creates or updates the database, the made-up company and the demo logins. Safe to run again.
 db:

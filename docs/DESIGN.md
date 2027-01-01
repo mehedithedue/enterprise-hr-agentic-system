@@ -59,7 +59,7 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
  |        | 31 March. [1]                   |   balance  0.1 s |
  |        | 2 steps, 1 source               | Sources          |
  |        |                                 | 1 Annual leave   |
- |        | [ Ask a question        Send ]  |   Carry-Over     |
+ |        | [ Ask a question    Mic  Send ] |   Carry-Over     |
  +--------+---------------------------------+------------------+
 ```
 
@@ -101,6 +101,15 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
 - Deleting a chat asks once more under its name, and starts on Cancel. Deleting the open one starts a new chat.
 - When the assistant isn't sure, a button "Ask HR" under the answer opens the new ticket form on the Support page, with the category filled in. Nothing is sent until the person sends the form.
 - An old answer that used a policy the person can no longer read becomes "This answer is no longer available", without its steps and sources. The line is the same whatever the reason.
+
+### Asking by voice
+
+- A quiet microphone button, "Ask by voice", is beside Send. The microphone is off and nothing is loaded until someone presses it.
+- While it listens, the button says "Done", and a line above the box shows the seconds and that the voice stays on this device. Nothing pulses. Send waits, but Stop still works.
+- The words go into the message box, after anything already typed, with the cursor there. **They are never sent by themselves:** the model can mishear, so the person reads them first.
+- It turns itself off after 2 minutes, and when the person leaves the page.
+- No permission, no microphone, silence and a failure each get one plain sentence, and typing always works. A browser that can't record doesn't show the button.
+- English only.
 
 ### Steps and Sources
 

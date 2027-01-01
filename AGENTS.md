@@ -9,6 +9,7 @@ The AI layer is built twice behind one interface: first in plain Python, then in
 | Task | Command |
 |---|---|
 | Install everything | `make install` |
+| Download the files for asking by voice again. `make install` does it too | `make voice` |
 | Create or update the database, people and demo logins | `make db` |
 | Create a migration after changing a model | `cd backend && uv run alembic revision --autogenerate -m "add x"`, then read it |
 | Start Chroma (8001), the API (8000) and the web app (5173) | `make dev` |

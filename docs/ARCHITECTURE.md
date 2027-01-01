@@ -649,6 +649,15 @@ How they connect:
 ```
 
   An error from the server's stream is shown as written. Any other error gets a fixed sentence, because the library's own text can hold a raw response. The model's text is shown as plain text, never as HTML, a link or an image.
+- **Asking by voice** happens in the browser. The server only gets the text, when the person sends it like a typed question:
+
+```
+ Ask by voice -> useVoice.ts: microphone on, voice.worker.ts starts loading /voice/*
+ Done         -> microphone off, the recording becomes 16,000 numbers a second
+              -> voice.worker.ts: TinyASR (WebAssembly) -> text -> the message box
+```
+
+  The model works in a worker, a second thread, so that the page doesn't freeze. It stays loaded until the person leaves the page. `make voice`, part of `make install`, downloads its files to `frontend/public/voice/`, which isn't in Git.
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 

@@ -166,6 +166,7 @@ The code goes in `backend/app/ai/agent/`.
 - [x] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
 - [ ] **7.16 Open it from anywhere.** The menu button and the starter questions are there already. Left: the top bar on small screens and the shortcut. See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
 - [ ] **7.17 Show old chats.** The list and delete are there, behind "Chats" in the header. Left: the steps of a reopened chat, which are only saved from 7.13. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
+- [x] **7.18 Ask by voice.** Extra, not in the specification. A microphone button turns spoken English into text inside the browser, with TinyASR. Nothing loads until it is pressed. See [DESIGN.md](DESIGN.md#asking-by-voice). *Done when a spoken question lands in the message box, is never sent by itself, and the recording never leaves the browser.*
 
 **Step check:** journeys A and C work in the browser.
 

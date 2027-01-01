@@ -91,6 +91,7 @@ Also check:
 - **Steps:** in a window at least 1280 wide, a panel opens by itself. It shows three steps for a policy question, each with its tool, model and time. In a smaller window, click "3 steps, 1 source" under the answer.
 - **Stop** during an answer: the text stays and says "Stopped". Refresh the page, and it still does.
 - **Chats** at the top lists your old chats, latest first. Open one: its answers and sources are back, without the steps. Delete one: it asks once more first.
+- **Voice:** press the microphone, allow it, say "How much annual leave do I have left?" and press Done. The words appear in the box and nothing is sent until you press Send. Press Done without speaking: it says that it didn't hear any words.
 - **Ask HR** opens a new ticket. Nothing is sent until you press Send to HR.
 - **Another person:** copy the address of Sara's chat and open it as Omar. They see "We couldn't find that."
 

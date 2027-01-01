@@ -32,6 +32,7 @@ The course specification describes what the system should do and leaves the tech
 | Reading PDFs | `pypdf` | Plain Python with nothing else to install | Decided |
 | Showing PDFs | `react-pdf`, loaded only when needed | Works the same on phones, and a source in chat can later open the right page | Decided |
 | Chat screen | Vercel AI SDK's `useChat`, on that screen only | Handles streaming and the Confirm card. A small hook of ours can replace it | Decided |
+| Asking by voice | [TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0), run in the browser. Our own app serves its files, in one fixed version with checksums | A recording of someone's voice is private, and this way it never leaves their device. It costs nothing per question. The browser's built-in speech recognition can send the recording to the browser's maker. The price is a download of about 41 MB the first time | Decided |
 | Choosing a service | A model fills in a small form, and plain code goes where the form says | The choice can be tested alone (7.9), and the model can only name a service that exists | Decided |
 | Which sections an answer depends on | All that the model got, not only the ones it names | A sentence can come from a section that the model forgot to name. Hiding an old answer too often is safer than showing a private one | Decided |
 | Saved chats | In the HR database, next to the other records | The owner, the list and deleting work the same with both engines, and every check uses the one permission function | Decided |

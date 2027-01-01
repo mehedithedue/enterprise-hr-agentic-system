@@ -22,6 +22,11 @@ __pycache__/
 # Node
 node_modules/
 dist/
+
+# Downloaded by `make voice`
+frontend/public/voice/
+
+# TypeScript
 *.tsbuildinfo
 
 # Course document: kept local until sharing it is confirmed as allowed
