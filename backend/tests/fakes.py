@@ -58,7 +58,7 @@ class FakeLanguageModel:
         self, name: str = "fake:model", *pieces: str, form: BaseModel | None = None
     ) -> None:
         self.name = name
-        self._pieces = pieces
+        self.pieces = pieces
         self._form = form
         self.asked_to_write: list[Sequence[Message]] = []
         self.asked_to_fill_in: list[tuple[str, str]] = []
@@ -71,7 +71,7 @@ class FakeLanguageModel:
         try:
             if self.broken:
                 raise AIError("The fake is broken")
-            for count, piece in enumerate(self._pieces):
+            for count, piece in enumerate(self.pieces):
                 if count == self.breaks_after:
                     raise AIError("The fake is broken")
                 yield piece

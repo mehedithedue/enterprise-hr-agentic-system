@@ -132,7 +132,7 @@ def test_a_payroll_step_has_no_place_for_an_amount():
 
 
 def test_a_source_keeps_our_fields_where_the_screen_can_read_them():
-    source = Source(SOURCE, POLICY, "Annual Leave", "HR-LEAVE-001", "1.0", "4", "Carry-Over", 2)
+    source = Source(SOURCE, 1, POLICY, "Annual Leave", "HR-LEAVE-001", "1.0", "4", "Carry-Over", 2)
 
     _, sent, _ = parts_of(get(FakeEngine(source)).text)
 
@@ -143,6 +143,7 @@ def test_a_source_keeps_our_fields_where_the_screen_can_read_them():
         "title": "Annual Leave",
         "providerMetadata": {
             "hr": {
+                "marker": 1,
                 "policy_id": str(POLICY),
                 "code": "HR-LEAVE-001",
                 "version": "1.0",

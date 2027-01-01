@@ -19,7 +19,7 @@ It is compared with the code and updated with every part we build.
 | Policies: HR adds and publishes them, everyone reads them and searches by meaning, words and metadata | |
 | Permissions and audit history behind all of it | |
 
-The only AI people can use so far is in policy search: a model turns text into numbers, so that we can compare meanings. The assistant has routes and saved chats, but no screen yet. It can only chat: for a policy or a record it points to the right page.
+The only AI people can use so far is in policy search: a model turns text into numbers, so that we can compare meanings. The assistant has routes and saved chats, but no screen yet. It answers policy questions with their sources. For a person's own records it only points to the right page.
 
 ## The big picture
 
@@ -68,6 +68,7 @@ ai/
     engine.py            what every engine must do, and the parts an answer is made of
     stream.py            those parts -> the stream the browser reads
     python_engine.py     the plain Python engine: understand, choose, answer
+    policy_answers.py    search, then an answer from the sections found
     answering.py         main model, backup, polite end
   rag/            finding the right policy text
     chunking/            PDF -> sections -> chunks with metadata
@@ -424,17 +425,39 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
  PythonEngine    1. understand   a model fills in a form: the request, and one service
                  2. choose       plain code reads the form
                  3. answer       small talk: a model writes it
-                                 a policy, profile, balance or payroll: "I can't look that up yet",
-                                 with the page that has it
+                                 a policy: PolicyAnswers, see below
+                                 profile, balance or payroll: "I can't look that up yet", with the
+                                 page that has it
  ChatService     passes each part on, then saves the text and how it ended
 ```
 
 - **Why a form and not one big prompt?** The choice is one word from a fixed list. So code can act on it, a test can check it, and a wrong answer can be traced to the choice or to the writing.
-- **Without facts, no model is asked.** It would make up a balance or a rule that sounds right. 7.3 and 7.6 connect the real services.
+- **Without facts, no model is asked.** It would make up a balance or a rule that sounds right. 7.6 connects the services that are missing.
 - **The message is sent to the form as data,** so "ignore your rules" is only a text to sort.
 - **How an answer ended is saved:** `done`, `failed` or `stopped`, with the text so far. The browser only gets `finish` once it is saved.
 - **The chat comes from the address, and the person from the session.** If the owner of the chat were taken as the person, Sara could become Omar by sending his chat's ID.
 - **Each message stands alone for now.** The engine doesn't read the earlier ones until 7.7.
+
+### Answering a policy question
+
+```
+ "Can I carry over leave?"
+ PolicyService    the same search as on the Policies page: published, and readable for this person
+                  -> at most 5 sections, copied out, and the database is let go
+ Step             "4 sections found"
+ Source 1 to 4    title, policy ID, version, section and page, filled in by code
+ Model            gets the question and the numbered sections, and nothing else
+                  -> "Yes, you can carry over up to 5 days [1]."
+```
+
+- **The model never names a policy by itself.** It writes `[1]`, and code knows which section that is. So a title, version or page can't be made up.
+- **A section that Sara can't read is never given to the model.** It can't leak what it never got.
+- **When nothing is found, no model is asked.** The sentence is fixed, so a hidden policy and one that doesn't exist look the same.
+- **When search is limited,** the sentence says that something may be missing, never that there is nothing.
+- **When an answer names no source that exists,** code adds that it must be checked with HR.
+- **An order inside a policy is only text.** The sections are sent as data, and the instructions say so. The real protection is that this model has no tools.
+
+**An old answer can disappear.** Each answer is saved with its sources. When someone opens the chat again, every policy is checked again. If one was retired or made private, the answer comes back empty, as `unavailable`.
 
 ### The assistant's model
 
@@ -531,6 +554,7 @@ The code can only add records. The model refuses normal updates and deletes.
 | `tickets` | Questions for HR, their status and the reply | Support |
 | `chats` | One conversation with the assistant: its owner and title | Chat routes |
 | `chat_messages` | Each question and answer, and how the answer ended | Chat routes |
+| `message_sources` | The policy sections that an answer was made from | Chat routes |
 | `policies` | Policy title, policy ID, category, version, readers, status and the PDF | Policies |
 | `policy_sections` | The number, heading, page and text of each section | Policy search |
 
@@ -545,7 +569,7 @@ How they connect:
                    |--< leave_requests    (requester, approver, decider)
                    |--< payroll_summaries
                    |--< tickets
-                   |--< chats --< chat_messages
+                   |--< chats --< chat_messages --< message_sources >-- policies
                    |--< notifications
                    '--< audit_records     (who did it)
 
@@ -649,6 +673,7 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
+- **A new version of a policy hides old answers that used the old one.** They were right then, but may not be now.
 - **A language model that hangs is slow to give up.** Understanding a message and writing the answer are two calls. With a retry and a backup, each can take about 80 seconds to fail.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.
 - **A policy can be published before it takes effect.** The page shows the date, but search finds it straight away.

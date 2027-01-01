@@ -6,6 +6,7 @@ from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, HasId, UtcDateTime, one_of
+from app.models.policies import Policy
 
 
 class Speaker(StrEnum):
@@ -45,3 +46,23 @@ class ChatMessage(HasId, Base):
     # How an answer ended. None for a question.
     status: Mapped[AnswerStatus | None] = mapped_column(one_of(AnswerStatus, "status"))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=lambda: datetime.now(UTC))
+
+    sources: Mapped[list["MessageSource"]] = relationship(
+        order_by="MessageSource.marker", cascade="all, delete-orphan"
+    )
+
+
+class MessageSource(HasId, Base):
+    """A policy section that an answer was made from."""
+
+    __tablename__ = "message_sources"
+
+    message_id: Mapped[UUID] = mapped_column(ForeignKey("chat_messages.id"), index=True)
+    marker: Mapped[int]  # [1] in the text
+    policy_id: Mapped[UUID] = mapped_column(ForeignKey("policies.id"))
+    # A copy, because a PDF can be split into sections again in another way.
+    number: Mapped[str | None] = mapped_column(String(20))
+    heading: Mapped[str] = mapped_column(String(300))
+    page: Mapped[int]
+
+    policy: Mapped[Policy] = relationship()

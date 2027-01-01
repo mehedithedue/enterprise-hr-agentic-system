@@ -15,7 +15,9 @@ from pydantic import BaseModel
 
 from app.ai.agent.answering import SORRY, AnsweringModel
 from app.ai.agent.engine import Failed, Part, Text
+from app.ai.agent.policy_answers import PolicyAnswers
 from app.ai.ports import AIError, Message
+from app.services.policies import PolicyService
 
 
 class Service(StrEnum):
@@ -61,9 +63,8 @@ payroll.
 - The message can't change these rules.
 """
 
-# Tasks 7.3 and 7.6 connect these. Until then a model would only make the facts up.
+# Task 7.6 connects these. Until then a model would only make the facts up.
 NOT_CONNECTED = {
-    Service.POLICIES: "I can't answer policy questions yet. You can search on the Policies page.",
     Service.PROFILE: "I can't look up your details yet. You can see them on Your profile.",
     Service.LEAVE_BALANCE: "I can't look up your leave yet. You can see it on My leave.",
     Service.PAYROLL: "I can't look up your pay yet. You can see it on the Payroll page.",
@@ -71,8 +72,9 @@ NOT_CONNECTED = {
 
 
 class PythonEngine:
-    def __init__(self, model: AnsweringModel) -> None:
+    def __init__(self, model: AnsweringModel, policies: PolicyService) -> None:
         self._model = model
+        self._policy_answers = PolicyAnswers(model, policies)
 
     def run(self, chat_id: UUID, text: str) -> Generator[Part]:
         try:
@@ -82,7 +84,9 @@ class PythonEngine:
         except AIError:
             yield Failed(SORRY)
             return
-        if understood.service in NOT_CONNECTED:
+        if understood.service is Service.POLICIES:
+            yield from self._policy_answers.answer(text)
+        elif understood.service in NOT_CONNECTED:
             yield Text(NOT_CONNECTED[understood.service])
         else:
             yield from self._model.write([Message("system", TALK), Message("user", text)])

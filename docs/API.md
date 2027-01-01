@@ -351,6 +351,7 @@ Both engines must send the same parts, so the screen never knows which one is ru
   "title": "Annual Leave and Vacation Policy",
   "providerMetadata": {
     "hr": {
+      "marker": 1,
       "policy_id": "4b15...",
       "code": "HR-LEAVE-001",
       "version": "1.0",
@@ -361,6 +362,8 @@ Both engines must send the same parts, so the screen never knows which one is ru
   }
 }
 ```
+
+The answer points to a source with its `marker`, such as `[1]` in the text. **Sources come before the text,** one for each section that the model got. So a marker works as soon as it appears, and an answer stopped halfway still has its sources. The Sources panel lists only the ones whose marker is in the text.
 
 Everything of ours goes in `providerMetadata.hr`, because the SDK drops other extra fields. `code` and `number` can be `null`. The screen builds the link from `policy_id` and `page`: `/policies/{policy_id}?page=2`, which already opens the PDF there.
 
@@ -388,6 +391,6 @@ Everything of ours goes in `providerMetadata.hr`, because the SDK drops other ex
 }
 ```
 
-`role` is `user` or `assistant`, the names that the SDK uses. Steps and sources are added to `parts` by 7.3 and 7.13.
+`role` is `user` or `assistant`, the names that the SDK uses. Sources come first in `parts`, as in the stream. Steps are added by 7.13.
 
-Access to every source is checked again. When the person can no longer read one of an answer's policies, that answer comes back without its text, steps and sources, and with `metadata.status` set to `unavailable`.
+Access to every source is checked again. When the person can no longer read one of an answer's policies, that answer comes back without its text, steps and sources, and with `metadata.status` set to `unavailable`. That also happens when a policy is retired, for example because a new version replaced it.

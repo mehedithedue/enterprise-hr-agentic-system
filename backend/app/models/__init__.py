@@ -1,7 +1,7 @@
 """Every table. Importing this package registers them all, which migrations rely on."""
 
 from app.models.audit import AuditRecord, AuditResult
-from app.models.chats import AnswerStatus, Chat, ChatMessage, Speaker
+from app.models.chats import AnswerStatus, Chat, ChatMessage, MessageSource, Speaker
 from app.models.leave import Holiday, LeaveAllowance, LeaveRequest, LeaveStatus, LeaveType
 from app.models.notifications import Notification
 from app.models.payroll import PayrollSummary
@@ -29,6 +29,7 @@ __all__ = [
     "LeaveRequest",
     "LeaveStatus",
     "LeaveType",
+    "MessageSource",
     "Notification",
     "PayrollSummary",
     "Policy",

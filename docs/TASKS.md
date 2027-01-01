@@ -4,7 +4,7 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: 7.3.** To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
+**Next: 7.4.** To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -148,7 +148,7 @@ The code goes in `backend/app/ai/agent/`.
 - [x] **7.0 Define `AssistantEngine`.** One way to send a message and one to answer a Confirm card. *Done when a fake engine can drive the chat screen.*
 - [x] **7.1 Connect the language model.** Add a time limit, one retry and a backup model, which can be from another provider. Switching between keys of one provider already works in `model_client.py`. The backup also takes over when every key is out of credit, and the code returns the name of the model that answered, for the trace (7.13). *Done when a forced failure still gives a polite reply.*
 - [x] **7.2 Build the workflow.** Understand the request, choose a service, then answer, and send the text while the model writes it. Once some text is sent, the backup model can't take over, so a failure then keeps that text. *Done when saved chats survive a restart.*
-- [ ] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
+- [x] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
 - [ ] **7.4 Admit uncertainty.** Offer a support ticket when evidence is weak. *Done when all 10 questions with no answer are handled this way.*
 - [ ] **7.5 Check sources with code.** Compare each source number with the sources supplied. *Done when an invented source is caught.*
 - [ ] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]

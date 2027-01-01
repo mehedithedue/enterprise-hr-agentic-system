@@ -50,7 +50,7 @@ def create_app(
     app.state.engine = engine
     app.state.limiter = AttemptLimiter()
     app.state.policy_index = policy_index or make_policy_index(settings)
-    app.state.new_engine = new_engine or make_engine_factory(settings)
+    app.state.new_engine = new_engine or make_engine_factory(settings, app.state.policy_index)
     add_error_handlers(app)
 
     @app.middleware("http")

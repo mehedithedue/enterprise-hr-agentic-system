@@ -7,11 +7,12 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.agent.engine import AssistantEngine, Failed, Part, Text
+from app.ai.agent.engine import AssistantEngine, Failed, Part, Source, Text
 from app.errors import invalid, not_found
-from app.models import AnswerStatus, AuditResult, Chat, ChatMessage, Speaker
+from app.models import AnswerStatus, AuditResult, Chat, ChatMessage, MessageSource, Speaker
 from app.services import audit
 from app.services.permissions import Action, Actor, Record, authorize
+from app.services.policies import can_open
 
 TITLE_LENGTH = 60
 
@@ -42,6 +43,10 @@ class ChatService:
     def get(self, chat_id: UUID) -> Chat:
         return self._authorized_chat(Action.CHAT_USE, chat_id)
 
+    def may_still_read(self, message: ChatMessage) -> bool:
+        """No, when one of its policies was retired or isn't for this person any more."""
+        return all(can_open(self._actor, source.policy) for source in message.sources)
+
     def delete(self, chat_id: UUID) -> None:
         chat = self._authorized_chat(Action.CHAT_DELETE, chat_id)
         self._session.delete(chat)
@@ -68,14 +73,17 @@ class ChatService:
         return self._saving(chat_id, engine.run(chat_id, text))
 
     def _saving(self, chat_id: UUID, parts: Generator[Part]) -> Generator[Part]:
-        """Passes the parts on, then saves the text and how the answer ended."""
+        """Passes the parts on, then saves the text, its sources and how the answer ended."""
         text = ""
+        sources: list[Source] = []
         status = AnswerStatus.STOPPED  # Unless it gets to an end of its own
         try:
             with closing(parts):
                 for part in parts:
                     if isinstance(part, Text):
                         text += part.text
+                    if isinstance(part, Source):
+                        sources.append(part)
                     if isinstance(part, Failed):
                         status = AnswerStatus.FAILED  # Now, because nobody asks for more after it
                     yield part
@@ -85,13 +93,31 @@ class ChatService:
             status = AnswerStatus.FAILED
             raise
         finally:
-            self._save_answer(chat_id, text, status)
+            self._save_answer(chat_id, text, sources, status)
 
-    def _save_answer(self, chat_id: UUID, text: str, status: AnswerStatus) -> None:
+    def _save_answer(
+        self, chat_id: UUID, text: str, sources: Sequence[Source], status: AnswerStatus
+    ) -> None:
         if self._session.get(Chat, chat_id) is None:
             return  # Deleted in another tab while the answer was being written
         self._session.add(
-            ChatMessage(chat_id=chat_id, role=Speaker.ASSISTANT, text=text, status=status)
+            ChatMessage(
+                chat_id=chat_id,
+                role=Speaker.ASSISTANT,
+                text=text,
+                status=status,
+                sources=[
+                    MessageSource(
+                        id=source.id,
+                        marker=source.marker,
+                        policy_id=source.policy_id,
+                        number=source.number,
+                        heading=source.heading,
+                        page=source.page,
+                    )
+                    for source in sources
+                ],
+            )
         )
         self._session.commit()
 

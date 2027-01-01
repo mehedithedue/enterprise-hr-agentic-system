@@ -5,7 +5,7 @@ The format is the AI SDK's UI message stream. Only this file knows it.
 
 import json
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import closing
 from dataclasses import asdict
 from traceback import extract_tb
@@ -65,6 +65,14 @@ def _to_events(parts: Generator[Part]) -> Generator[str]:
     for line in _framed(parts):
         yield f"data: {json.dumps(to_jsonable_python(line))}\n\n"
     yield "data: [DONE]\n\n"
+
+
+def saved_parts(text: str, sources: Sequence[Source]) -> list[Line]:
+    """The parts of a saved message, as the browser would have built them from the stream."""
+    lines = [line for source in sources for line in _lines_of(source)]
+    if text:
+        lines.append({"type": "text", "text": text})
+    return to_jsonable_python(lines)
 
 
 def _framed(parts: Generator[Part]) -> Generator[Line]:

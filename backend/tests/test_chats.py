@@ -2,21 +2,22 @@
 
 import json
 from collections.abc import Callable
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.agent.engine import Failed, Text
+from app.ai.agent.engine import Failed, Source, Text
 from app.main import create_app
-from app.models import AuditRecord, AuditResult, Chat, ChatMessage
+from app.models import AuditRecord, AuditResult, Chat, ChatMessage, MessageSource
 from app.services.chats import ChatService
 from app.services.permissions import Actor
 from app.settings import Settings
 from tests.conftest import SignIn
 from tests.fakes import FakeEngine
+from tests.pdfs import make_pdf
 
 CHATS = "/api/chats"
 
@@ -34,7 +35,7 @@ def ask(client: TestClient, chat: str, text: str = "Hi there"):
 def texts(client: TestClient, chat: str) -> list[tuple[str, str, str | None]]:
     """Who said it, what, and how the answer ended."""
     return [
-        (m["role"], "".join(p["text"] for p in m["parts"]), m["metadata"]["status"])
+        (m["role"], "".join(p.get("text", "") for p in m["parts"]), m["metadata"]["status"])
         for m in client.get(chat).json()["messages"]
     ]
 
@@ -218,3 +219,95 @@ def test_no_transaction_is_open_while_the_engine_works(chats: Chats, session: Se
     list(service.answer(chat.id, "Hi", Watching(Text("One. "), Text("Two. "))))
 
     assert open_while_working == [False, False]
+
+
+def publish(hana: TestClient, title: str = "Layoffs", readers: str = "managers") -> str:
+    details = {
+        "title": title,
+        "category": "other",
+        "version": "1.0",
+        "effective_date": "2027-01-01",
+        "readers": readers,
+    }
+    pdf = make_pdf("# 3. Minimum Notice\nGive 8 weeks.")
+    created = hana.post("/api/policies", data=details, files={"pdf": ("a.pdf", pdf)})
+    policy_id = created.json()["id"]
+    assert hana.post(f"/api/policies/{policy_id}/publish").status_code == 200
+    return policy_id
+
+
+def source(policy_id: str, marker: int = 1) -> Source:
+    policy = UUID(policy_id)
+    return Source(uuid4(), marker, policy, "Layoffs", None, "1.0", "3", "Minimum Notice", 1)
+
+
+def test_a_reopened_answer_has_the_same_sources_as_the_stream(
+    sign_in: SignIn, engine_of_chat: FakeEngine
+):
+    hana, maya = sign_in("hana"), sign_in("maya")
+    engine_of_chat.parts = (source(publish(hana)), Text("Give 8 weeks [1]."))
+    chat = start(maya)
+
+    lines = ask(maya, chat).text.split("\n\n")
+
+    [streamed] = [json.loads(line[6:]) for line in lines if "source-document" in line]
+    answer = maya.get(chat).json()["messages"][1]
+    assert answer["parts"] == [streamed, {"type": "text", "text": "Give 8 weeks [1]."}]
+
+
+def lose_access(hana: TestClient, policy_id: str, how: str) -> None:
+    url = f"/api/policies/{policy_id}"
+    if how == "readers":
+        assert hana.patch(url, json={"readers": "hr"}).status_code == 200
+    else:
+        assert hana.post(f"{url}/retire").status_code == 200
+
+
+@pytest.mark.parametrize("how", ["readers", "retired"])
+def test_an_old_answer_is_gone_when_its_policy_is(
+    sign_in: SignIn, engine_of_chat: FakeEngine, how: str
+):
+    hana, maya = sign_in("hana"), sign_in("maya")
+    open_policy, private = publish(hana, "Open", "everyone"), publish(hana)
+    chat = start(maya)
+    engine_of_chat.parts = (source(open_policy), source(private, 2), Text("Give 8 weeks [1]."))
+    ask(maya, chat, "How much notice?")
+    engine_of_chat.parts = (source(open_policy), Text("Yes [1]."))
+    ask(maya, chat, "Something open?")
+
+    lose_access(hana, private, how)
+
+    reopened = maya.get(chat)
+    assert "8 weeks" not in reopened.text and "Minimum Notice" in reopened.text
+    hidden = reopened.json()["messages"][1]
+    assert hidden["parts"] == []
+    assert hidden["metadata"] == {"status": "unavailable"}
+    statuses = [message["metadata"]["status"] for message in reopened.json()["messages"]]
+    assert statuses == [None, "unavailable", None, "done"]
+
+
+def test_a_stopped_answer_keeps_its_sources(chats: Chats, sign_in: SignIn):
+    """Otherwise its text would stay readable after the person loses the policy."""
+    private = source(publish(sign_in("hana")))
+    service = chats("maya")
+    chat = service.create()
+    answer = service.answer(chat.id, "Hi", FakeEngine(private, Text("Give 8 "), Text("weeks")))
+    next(answer), next(answer)
+
+    answer.close()
+
+    _, saved = service.get(chat.id).messages
+    assert (saved.text, saved.status) == ("Give 8 ", "stopped")
+    assert [s.id for s in saved.sources] == [private.id]
+
+
+def test_deleting_a_chat_deletes_its_sources(
+    session: Session, sign_in: SignIn, engine_of_chat: FakeEngine
+):
+    maya = sign_in("maya")
+    engine_of_chat.parts = (source(publish(sign_in("hana"))), Text("Give 8 weeks [1]."))
+    chat = start(maya)
+    ask(maya, chat)
+
+    assert maya.delete(chat).status_code == 204
+    assert session.scalars(select(MessageSource)).all() == []

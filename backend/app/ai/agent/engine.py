@@ -72,9 +72,12 @@ class Step:
 
 @dataclass(frozen=True)
 class Source:
-    """The policy section that supports an answer."""
+    """A policy section that the model got to answer from. Yield it before the text, so that an
+    answer that is stopped halfway still has its sources.
+    """
 
     id: UUID
+    marker: int  # The answer points to it with this number, such as [1]
     policy_id: UUID
     title: str
     code: str | None

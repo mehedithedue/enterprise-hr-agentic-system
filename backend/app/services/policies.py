@@ -44,6 +44,31 @@ class PolicySearch:
     limited: bool = False  # Search by meaning was down, so something may be missing
 
 
+@dataclass(frozen=True)
+class SectionText:
+    """One section as plain values, so nothing has to come from the database while a model reads."""
+
+    policy_id: UUID
+    title: str
+    code: str | None
+    version: str
+    number: str | None
+    heading: str
+    page: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Evidence:
+    sections: list[SectionText]
+    limited: bool
+
+
+def can_open(actor: Actor, policy: Policy) -> bool:
+    record = Record("policy", readers=_open_to(policy))
+    return decide(actor, Action.POLICY_READ, record) is Decision.ALLOWED
+
+
 def sections_of(pdf: bytes) -> list[PolicySection]:
     return [
         PolicySection(
@@ -82,8 +107,7 @@ class PolicyService:
         return self._authorized_policy(Action.POLICY_READ, policy_id)
 
     def can_open(self, policy: Policy) -> bool:
-        record = Record("policy", readers=_open_to(policy))
-        return decide(self._actor, Action.POLICY_READ, record) is Decision.ALLOWED
+        return can_open(self._actor, policy)
 
     def _can_change_readers(self) -> bool:
         return decide(self._actor, Action.POLICY_CHANGE_READERS) is Decision.ALLOWED
@@ -97,6 +121,25 @@ class PolicyService:
         self._session.commit()  # Nothing stays open in the database while we wait for the model.
         found = hybrid_search(question, candidates, self._index, mode, MAX_RESULTS)
         return PolicySearch(self._still_allowed(found.hits), found.limited)
+
+    def find_evidence(self, question: str) -> Evidence:
+        """The same search, for the assistant. No transaction is open afterwards."""
+        found = self.search(question)
+        sections = [
+            SectionText(
+                policy_id=hit.policy.id,
+                title=hit.policy.title,
+                code=hit.policy.code,
+                version=hit.policy.version,
+                number=hit.section.number,
+                heading=hit.section.heading,
+                page=hit.section.page,
+                text=hit.section.text,
+            )
+            for hit in found.hits
+        ]
+        self._session.commit()
+        return Evidence(sections, found.limited)
 
     def _candidates(self) -> list[Candidate]:
         policies = self._session.scalars(
