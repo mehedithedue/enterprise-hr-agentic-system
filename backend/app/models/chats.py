@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, HasId, UtcDateTime, one_of
 from app.models.policies import Policy
+from app.models.tickets import TicketCategory
 
 
 class Speaker(StrEnum):
@@ -45,6 +46,10 @@ class ChatMessage(HasId, Base):
     text: Mapped[str] = mapped_column(Text)
     # How an answer ended. None for a question.
     status: Mapped[AnswerStatus | None] = mapped_column(one_of(AnswerStatus, "status"))
+    # What the offered ticket would be about. None when the answer offers none.
+    ticket_offer: Mapped[TicketCategory | None] = mapped_column(
+        one_of(TicketCategory, "ticket_offer")
+    )
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=lambda: datetime.now(UTC))
 
     sources: Mapped[list["MessageSource"]] = relationship(

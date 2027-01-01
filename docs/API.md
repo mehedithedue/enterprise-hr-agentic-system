@@ -290,6 +290,7 @@ Publishing needs the embedding model and the vector database. When one doesn't a
 | `text-start`, `text-delta`, `text-end` | The answer's text |
 | `data-step` | One line in the Steps panel, updated as it runs. See [Steps](#steps) |
 | `source-document` | One entry in the Sources panel. See [Sources](#sources) |
+| `data-ticket-offer` | The assistant isn't sure, so offer a ticket to HR. `data.category` is the ticket's category. It comes after the text, and creates nothing |
 | `tool-input-available`, `tool-approval-request` | The [Confirm card](#the-confirm-card) |
 | `tool-output-available` | After Confirm: the saved request or ticket, as fields |
 | `tool-output-denied` | After Cancel: nothing was saved |
@@ -391,6 +392,6 @@ Everything of ours goes in `providerMetadata.hr`, because the SDK drops other ex
 }
 ```
 
-`role` is `user` or `assistant`, the names that the SDK uses. Sources come first in `parts`, as in the stream. Steps are added by 7.13.
+`role` is `user` or `assistant`, the names that the SDK uses. Sources come first in `parts` and a ticket offer comes last, as in the stream. Steps are added by 7.13.
 
 Access to every source is checked again. When the person can no longer read one of an answer's policies, that answer comes back without its text, steps and sources, and with `metadata.status` set to `unavailable`. That also happens when a policy is retired, for example because a new version replaced it.

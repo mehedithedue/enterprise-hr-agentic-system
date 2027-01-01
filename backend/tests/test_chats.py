@@ -9,9 +9,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.agent.engine import Failed, Source, Text
+from app.ai.agent.engine import Failed, Source, Text, TicketOffer
 from app.main import create_app
-from app.models import AuditRecord, AuditResult, Chat, ChatMessage, MessageSource
+from app.models import (
+    AuditRecord,
+    AuditResult,
+    Chat,
+    ChatMessage,
+    MessageSource,
+    Ticket,
+    TicketCategory,
+)
 from app.services.chats import ChatService
 from app.services.permissions import Actor
 from app.settings import Settings
@@ -311,3 +319,19 @@ def test_deleting_a_chat_deletes_its_sources(
 
     assert maya.delete(chat).status_code == 204
     assert session.scalars(select(MessageSource)).all() == []
+
+
+def test_a_reopened_answer_still_offers_a_ticket_and_created_none(
+    session: Session, sign_in: SignIn, engine_of_chat: FakeEngine
+):
+    sara = sign_in("sara")
+    before = len(session.scalars(select(Ticket)).all())
+    engine_of_chat.parts = (Text("I'm not sure."), TicketOffer(TicketCategory.POLICY))
+    chat = start(sara)
+    ask(sara, chat)
+
+    assert sara.get(chat).json()["messages"][1]["parts"] == [
+        {"type": "text", "text": "I'm not sure."},
+        {"type": "data-ticket-offer", "data": {"category": "policy"}},
+    ]
+    assert len(session.scalars(select(Ticket)).all()) == before

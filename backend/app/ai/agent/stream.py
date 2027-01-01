@@ -27,7 +27,9 @@ from app.ai.agent.engine import (
     Source,
     Step,
     Text,
+    TicketOffer,
 )
+from app.models import TicketCategory
 
 log = logging.getLogger(__name__)
 
@@ -67,11 +69,15 @@ def _to_events(parts: Generator[Part]) -> Generator[str]:
     yield "data: [DONE]\n\n"
 
 
-def saved_parts(text: str, sources: Sequence[Source]) -> list[Line]:
+def saved_parts(
+    text: str, sources: Sequence[Source], ticket_offer: TicketCategory | None = None
+) -> list[Line]:
     """The parts of a saved message, as the browser would have built them from the stream."""
     lines = [line for source in sources for line in _lines_of(source)]
     if text:
         lines.append({"type": "text", "text": text})
+    if ticket_offer:
+        lines += _lines_of(TicketOffer(ticket_offer))
     return to_jsonable_python(lines)
 
 
@@ -108,7 +114,9 @@ def _framed(parts: Generator[Part]) -> Generator[Line]:
     yield {"type": "error", "errorText": failure} if failure else {"type": "finish"}
 
 
-def _lines_of(part: Step | Source | ConfirmCard | ActionSaved | ActionCancelled) -> list[Line]:
+def _lines_of(
+    part: Step | Source | TicketOffer | ConfirmCard | ActionSaved | ActionCancelled,
+) -> list[Line]:
     match part:
         case Step():
             problem = asdict(part.problem) if part.problem else {}
@@ -134,6 +142,8 @@ def _lines_of(part: Step | Source | ConfirmCard | ActionSaved | ActionCancelled)
                     "providerMetadata": {"hr": ours},
                 }
             ]
+        case TicketOffer():
+            return [{"type": "data-ticket-offer", "data": {"category": part.category}}]
         case ConfirmCard():
             return [
                 {

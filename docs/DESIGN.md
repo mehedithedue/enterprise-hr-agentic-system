@@ -98,6 +98,7 @@ Calm, quick and trustworthy. Someone in a hurry reads only the answer. Someone c
 - The page follows new text only when the person is at the bottom. Otherwise it shows "Jump to latest".
 - Text from the model is untrusted: no raw HTML, no remote images, and no links except ones the app builds.
 - "Chats" in the header opens the old chats. There is no second sidebar. A chat is named after its first question, shortened.
+- When the assistant isn't sure, a button "Ask HR" under the answer opens the new ticket form on the Support page, with the category filled in. Nothing is sent until the person sends the form.
 - An old answer that used a policy the person can no longer read becomes "This answer is no longer available", without its steps and sources. The line is the same whatever the reason.
 
 ### Steps and Sources

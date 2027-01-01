@@ -27,9 +27,11 @@ from app.ai.agent.engine import (
     Source,
     Step,
     Text,
+    TicketOffer,
 )
 from app.ai.agent.stream import stream_response
 from app.ai.rag.retrieval.hybrid_search import SearchMode
+from app.models import TicketCategory
 from tests.fakes import FakeEngine
 
 CHAT = uuid4()
@@ -153,6 +155,12 @@ def test_a_source_keeps_our_fields_where_the_screen_can_read_them():
             }
         },
     }
+
+
+def test_an_offer_of_a_ticket_is_a_field_and_not_a_sentence():
+    parts = parts_of(get(FakeEngine(Text("Sorry."), TicketOffer(TicketCategory.POLICY))).text)
+
+    assert parts[-2] == {"type": "data-ticket-offer", "data": {"category": "policy"}}
 
 
 def test_text_around_a_step_becomes_two_blocks():

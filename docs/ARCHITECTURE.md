@@ -74,7 +74,8 @@ ai/
     chunking/            PDF -> sections -> chunks with metadata
     embedding/           chunks -> numbers in the vector database, and `make index`
     retrieval/           semantic, keyword and metadata search, merged
-  evals/          40 questions, a judge, and `make eval`, which scores the search
+  evals/          40 questions, a judge, `make eval`, which scores the search, and
+                  `make eval-answers`, which scores the assistant
 ```
 
 **Why so strict?** Later the assistant and the MCP server will call the same services. If a rule lived in a screen or a route, they would walk around it.
@@ -454,7 +455,9 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
 - **A section that Sara can't read is never given to the model.** It can't leak what it never got.
 - **When nothing is found, no model is asked.** The sentence is fixed, so a hidden policy and one that doesn't exist look the same.
 - **When search is limited,** the sentence says that something may be missing, never that there is nothing.
+- **When the sections don't answer the question,** the model writes only the code word `NO_ANSWER`. Code holds back the first letters until it knows, and shows the fixed sentence instead. So the person never sees the code word, and the model can't word a refusal in a way that hints at something.
 - **When an answer names no source that exists,** code adds that it must be checked with HR.
+- **Each of these three ends with a ticket offer.** It is a part of its own and not a sentence, so the screen can show a button. It creates nothing.
 - **An order inside a policy is only text.** The sections are sent as data, and the instructions say so. The real protection is that this model has no tools.
 
 **An old answer can disappear.** Each answer is saved with its sources. When someone opens the chat again, every policy is checked again. If one was retired or made private, the answer comes back empty, as `unavailable`.

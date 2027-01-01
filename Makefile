@@ -1,4 +1,4 @@
-.PHONY: install db index eval dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
+.PHONY: install db index eval eval-answers dev dev-vectors dev-backend dev-frontend test test-backend test-frontend
 
 install:
 	cd backend && uv sync
@@ -16,6 +16,10 @@ index:
 # Another search: make eval MODE=semantic (or keyword, metadata)
 eval:
 	cd backend && uv run python -m app.ai.evals.score_search --mode $(or $(MODE),hybrid)
+
+# Scores the assistant's answers to the same questions. Calls real models, so it costs a little.
+eval-answers:
+	cd backend && uv run python -m app.ai.evals.score_answers
 
 # Updates the database, then starts all three parts. Press Ctrl+C to stop them.
 dev: db

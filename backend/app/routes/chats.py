@@ -81,7 +81,7 @@ def _message_out(message: ChatMessage, readable: bool) -> MessageOut:
     return MessageOut(
         id=message.id,
         role=message.role,
-        parts=saved_parts(message.text, sources) if readable else [],
+        parts=saved_parts(message.text, sources, message.ticket_offer) if readable else [],
         metadata=MessageMetadata(status=message.status if readable else "unavailable"),
     )
 

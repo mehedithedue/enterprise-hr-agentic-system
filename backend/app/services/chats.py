@@ -7,9 +7,17 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.agent.engine import AssistantEngine, Failed, Part, Source, Text
+from app.ai.agent.engine import AssistantEngine, Failed, Part, Source, Text, TicketOffer
 from app.errors import invalid, not_found
-from app.models import AnswerStatus, AuditResult, Chat, ChatMessage, MessageSource, Speaker
+from app.models import (
+    AnswerStatus,
+    AuditResult,
+    Chat,
+    ChatMessage,
+    MessageSource,
+    Speaker,
+    TicketCategory,
+)
 from app.services import audit
 from app.services.permissions import Action, Actor, Record, authorize
 from app.services.policies import can_open
@@ -76,6 +84,7 @@ class ChatService:
         """Passes the parts on, then saves the text, its sources and how the answer ended."""
         text = ""
         sources: list[Source] = []
+        offer: TicketCategory | None = None
         status = AnswerStatus.STOPPED  # Unless it gets to an end of its own
         try:
             with closing(parts):
@@ -84,6 +93,8 @@ class ChatService:
                         text += part.text
                     if isinstance(part, Source):
                         sources.append(part)
+                    if isinstance(part, TicketOffer):
+                        offer = part.category
                     if isinstance(part, Failed):
                         status = AnswerStatus.FAILED  # Now, because nobody asks for more after it
                     yield part
@@ -93,10 +104,15 @@ class ChatService:
             status = AnswerStatus.FAILED
             raise
         finally:
-            self._save_answer(chat_id, text, sources, status)
+            self._save_answer(chat_id, text, sources, offer, status)
 
     def _save_answer(
-        self, chat_id: UUID, text: str, sources: Sequence[Source], status: AnswerStatus
+        self,
+        chat_id: UUID,
+        text: str,
+        sources: Sequence[Source],
+        offer: TicketCategory | None,
+        status: AnswerStatus,
     ) -> None:
         if self._session.get(Chat, chat_id) is None:
             return  # Deleted in another tab while the answer was being written
@@ -106,6 +122,7 @@ class ChatService:
                 role=Speaker.ASSISTANT,
                 text=text,
                 status=status,
+                ticket_offer=offer,
                 sources=[
                     MessageSource(
                         id=source.id,

@@ -11,6 +11,7 @@ from typing import ClassVar, Literal, Protocol
 from uuid import UUID
 
 from app.ai.rag.retrieval.hybrid_search import SearchMode
+from app.models import TicketCategory
 
 # What a step may show, for each tool. Only these fields exist, so a salary, a raw argument or an
 # error can't slip in. None means not known yet. The list is also in docs/API.md.
@@ -88,6 +89,13 @@ class Source:
 
 
 @dataclass(frozen=True)
+class TicketOffer:
+    """The assistant isn't sure, so the screen offers to ask HR. This creates nothing."""
+
+    category: TicketCategory
+
+
+@dataclass(frozen=True)
 class ConfirmCard:
     """Nothing is saved until the person presses Confirm. Then `resume` goes on."""
 
@@ -117,7 +125,9 @@ class Failed:
     text: str
 
 
-type Part = Text | Step | Source | ConfirmCard | ActionSaved | ActionCancelled | Failed
+type Part = (
+    Text | Step | Source | TicketOffer | ConfirmCard | ActionSaved | ActionCancelled | Failed
+)
 
 
 class AssistantEngine(Protocol):

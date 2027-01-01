@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ai.agent.answering import SORRY, AnsweringModel
-from app.ai.agent.engine import Failed, Part, Step, Text
+from app.ai.agent.engine import Failed, Part, Step, Text, TicketOffer
 from app.ai.agent.policy_answers import NOT_FOUND
 from app.ai.agent.python_engine import PythonEngine, Service, Understood
 from app.ai.rag.embedding.index import PolicyIndex
@@ -65,10 +65,13 @@ def test_a_service_that_is_not_connected_points_to_its_page(run: Run, service: S
 
 
 def test_a_policy_question_searches_the_policies(run: Run):
-    searching, found, answer = run(model_that_chooses(Service.POLICIES), "Can I carry over leave?")
+    searching, found, answer, offer = run(
+        model_that_chooses(Service.POLICIES), "Can I carry over leave?"
+    )
 
     assert isinstance(searching, Step) and isinstance(found, Step)
     assert answer == Text(NOT_FOUND)  # No policy is published in this test
+    assert isinstance(offer, TicketOffer)
 
 
 def test_the_message_is_data_and_not_part_of_the_instructions(run: Run):

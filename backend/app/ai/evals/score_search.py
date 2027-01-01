@@ -4,34 +4,27 @@ It calls real models and costs a little, so `make test` never runs it. It builds
 and vectors each time. So every run starts the same, and your own data is neither used nor changed.
 """
 
-import json
 import logging
 import time
 from argparse import ArgumentParser
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
 from app.ai.evals.judge import Judge, Verdict
 from app.ai.evals.policy_questions import QUESTIONS, PolicyQuestion
+from app.ai.evals.workspace import save_report, temporary_policies
 from app.ai.ports import AIError
 from app.ai.rag.embedding.index import PolicyIndex
-from app.ai.rag.embedding.reindex import make_searchable
 from app.ai.rag.retrieval.hybrid_search import SearchMode
-from app.ai.setup import make_judge, make_temporary_policy_index
-from app.database import make_engine, migrate
-from app.seeders.policies import add_policies
+from app.ai.setup import make_judge
 from app.services.permissions import Actor
 from app.services.policies import PolicyHit, PolicyService
-from app.settings import BACKEND, load_settings
+from app.settings import load_settings
 
-REPORTS = BACKEND / "eval-reports"
 AT_ONCE = 8  # Questions sent to the judge at the same time
 NOTHING = "Nothing was found."
 
@@ -160,21 +153,11 @@ def main() -> None:
     settings = load_settings()
     judge = make_judge(settings)
     started = time.monotonic()
-    with TemporaryDirectory() as folder:
-        url = f"sqlite:///{Path(folder) / 'eval.db'}"
-        migrate(url)
-        engine = make_engine(url)
-        with Session(engine) as session:
-            add_policies(session)
-            index = make_temporary_policy_index(settings)
-            make_searchable(session, index)
-            results = score(session, index, mode, QUESTIONS, judge)
-        engine.dispose()
+    with temporary_policies(settings) as (engine, index), Session(engine) as session:
+        results = score(session, index, mode, QUESTIONS, judge)
     counts = summary(results)
     _print(results, counts)
-    now = datetime.now(UTC)
     report = {
-        "at": now.isoformat(timespec="seconds"),
         "seconds": round(time.monotonic() - started),
         "mode": mode.value,
         "embedding_model": settings.embedding_model,
@@ -182,10 +165,7 @@ def main() -> None:
         "summary": counts,
         "results": [_as_json(result) for result in results],
     }
-    REPORTS.mkdir(exist_ok=True)
-    file = REPORTS / f"search-{mode.value}-{now:%Y%m%d-%H%M%S}.json"
-    file.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    print(f"\nSaved {file.relative_to(BACKEND.parent)}")
+    save_report(f"search-{mode.value}", report)
 
 
 if __name__ == "__main__":

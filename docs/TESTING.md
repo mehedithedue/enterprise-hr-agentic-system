@@ -266,4 +266,4 @@ It builds the made-up company again, and sends the 20 policies to the AI provide
 - **Write what you should see,** not "works correctly".
 - **Try every new row once** before you save it.
 
-`make eval` scores the search over 40 fixed questions, with a second model as the judge. It takes about half a minute and costs a little. Step 8B adds the assistant to it. This file stays for what a person should see, and for demos.
+`make eval` scores the search over 40 fixed questions, with a second model as the judge. It takes about half a minute and costs a little. `make eval-answers` asks the assistant the same questions. Code checks that each answer points to the right section, and that the 10 questions without an answer offer a ticket. Step 8B adds the rest of the assistant. This file stays for what a person should see, and for demos.

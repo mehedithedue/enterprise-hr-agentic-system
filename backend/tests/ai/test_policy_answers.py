@@ -8,12 +8,18 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ai.agent.answering import CUT_SHORT, AnsweringModel
-from app.ai.agent.engine import Failed, Part, PolicySearch, Source, Step, Text
-from app.ai.agent.policy_answers import LIMITED, NOT_FOUND, UNSUPPORTED, PolicyAnswers
+from app.ai.agent.engine import Failed, Part, PolicySearch, Source, Step, Text, TicketOffer
+from app.ai.agent.policy_answers import (
+    LIMITED,
+    NO_ANSWER,
+    NOT_FOUND,
+    UNSUPPORTED,
+    PolicyAnswers,
+)
 from app.ai.ports import Message
 from app.ai.rag.embedding.index import PolicyIndex
 from app.ai.rag.retrieval.hybrid_search import SearchMode
-from app.models import PolicyCategory, Readers
+from app.models import PolicyCategory, Readers, TicketCategory
 from app.services.permissions import Actor
 from app.services.policies import PolicyService
 from tests.fakes import FakeEmbedder, FakeLanguageModel
@@ -27,6 +33,8 @@ LAYOFFS = """# Layoffs
 Policy ID: HR-MGR-002
 # 3. Minimum Notice
 Give unused vacation days and 8 weeks notice."""
+
+OFFER = TicketOffer(TicketCategory.POLICY)
 
 Publish = Callable[..., None]
 Ask = Callable[..., list[Part]]
@@ -154,18 +162,18 @@ def test_a_hidden_policy_looks_like_one_that_does_not_exist(
     hidden = shown("What does HR-MGR-002 say?")
 
     assert hidden == shown("What does HR-NOPE-002 say?")
-    assert hidden[-1] == Text(NOT_FOUND)
+    assert hidden[-2:] == [Text(NOT_FOUND), OFFER]
     assert model.asked_to_write == []
 
 
 def test_a_limited_search_never_says_that_nothing_exists(ask: Ask, embedder: FakeEmbedder):
     embedder.broken = True
 
-    *_, step, answer = ask()
+    *_, step, answer, offer = ask()
 
     assert isinstance(step, Step)
     assert step.facts == PolicySearch(SearchMode.HYBRID, 0, limited=True)
-    assert answer == Text(LIMITED)
+    assert (answer, offer) == (Text(LIMITED), OFFER)
 
 
 @pytest.mark.parametrize("marker", ["", " [9]"])
@@ -173,14 +181,56 @@ def test_an_answer_without_a_real_source_says_so(publish: Publish, ask: Ask, mod
     publish(LEAVE, "Annual Leave")
     model.pieces = ("You may carry over 50 days" + marker,)
 
-    assert text_of(ask()).endswith(UNSUPPORTED)
+    parts = ask()
+
+    assert text_of(parts).endswith(UNSUPPORTED)
+    assert parts[-1] == OFFER
 
 
-def test_the_model_may_find_that_the_sections_do_not_answer(publish: Publish, ask: Ask, model):
+@pytest.mark.parametrize(
+    "pieces",
+    [(NO_ANSWER,), ("NO", "_ANS", "WER"), (NO_ANSWER + "\nThe sections are about", " cars.")],
+)
+def test_the_model_may_find_that_the_sections_do_not_answer(
+    publish: Publish, ask: Ask, model: FakeLanguageModel, pieces: tuple[str, ...]
+):
+    """It writes a code word, and the person never sees any of it."""
     publish(LEAVE, "Annual Leave")
-    model.pieces = (NOT_FOUND,)
+    model.pieces = pieces
 
-    assert text_of(ask()) == NOT_FOUND
+    parts = ask()
+
+    assert text_of(parts) == NOT_FOUND
+    assert parts[-1] == OFFER
+    assert model.closed
+
+
+def test_giving_up_after_a_limited_search_says_what_was_limited(
+    publish: Publish, ask: Ask, model: FakeLanguageModel, embedder: FakeEmbedder
+):
+    publish(LEAVE, "Annual Leave")
+    embedder.broken = True  # Words still find the section
+    model.pieces = (NO_ANSWER,)
+
+    assert text_of(ask()) == LIMITED
+
+
+def test_an_answer_that_starts_like_the_code_word_is_still_shown(
+    publish: Publish, ask: Ask, model: FakeLanguageModel
+):
+    publish(LEAVE, "Annual Leave")
+    model.pieces = ("N", "O", ", only 5 days [1].")
+
+    parts = ask()
+
+    assert text_of(parts) == "NO, only 5 days [1]."
+    assert OFFER not in parts
+
+
+def test_a_good_answer_offers_no_ticket(publish: Publish, ask: Ask):
+    publish(LEAVE, "Annual Leave")
+
+    assert OFFER not in ask()
 
 
 def test_a_failure_halfway_ends_the_answer(publish: Publish, ask: Ask, model: FakeLanguageModel):
