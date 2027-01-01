@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-const unreachable = () =>
+export const unreachable = () =>
   new ApiError(0, "unreachable", "Can't reach the server. Check that it's running, then try again.");
 
 export async function api<Result>(
@@ -40,13 +40,17 @@ export async function api<Result>(
 
   if (response.status === 204) return undefined as Result;
 
+  if (!response.ok) throw await refusalFrom(response);
   const answer: unknown = await response.json().catch(() => null);
-  if (response.ok && answer !== null) return answer as Result;
+  if (answer === null) throw unreachable();
+  return answer as Result;
+}
 
-  // Every error from our API has this shape. Anything else came from something in between.
-  const error = (answer as ErrorBody | null)?.error;
-  throw error
-    ? new ApiError(response.status, error.code, error.message, error.fields)
+/** Every error from our API has one shape. Anything else came from something in between. */
+export async function refusalFrom(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => null)) as ErrorBody | null;
+  return body?.error
+    ? new ApiError(response.status, body.error.code, body.error.message, body.error.fields)
     : unreachable();
 }
 

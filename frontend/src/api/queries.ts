@@ -27,6 +27,7 @@ import type {
   Profile,
   Readers,
   Role,
+  SavedChat,
   Ticket,
   TicketCategory,
   TicketStatus,
@@ -44,9 +45,7 @@ const POLICIES = ["policies"];
 
 export function createQueryClient(): QueryClient {
   // A session can end at any time. Whichever request notices first brings back the sign-in page.
-  const onError = (error: unknown) => {
-    if (error instanceof ApiError && error.code === "not_signed_in") forgetEverything(client);
-  };
+  const onError = (error: unknown) => noticeSignedOut(client, error);
   const client = new QueryClient({
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
@@ -61,6 +60,10 @@ export function createQueryClient(): QueryClient {
     },
   });
   return client;
+}
+
+export function noticeSignedOut(client: QueryClient, error: unknown) {
+  if (error instanceof ApiError && error.code === "not_signed_in") forgetEverything(client);
 }
 
 /** On a shared computer, the next person must not see the last person's data. */
@@ -324,6 +327,17 @@ export function useChangeReaders(id: string) {
   return useChangePolicy(id, (readers: Readers) =>
     api<Policy>(`/policies/${id}`, { method: "PATCH", body: { readers } }),
   );
+}
+
+/** Never from memory: the chat grows on its own page, and access may have changed. */
+export function useSavedChat(id?: string) {
+  return useQuery({
+    queryKey: ["chats", id],
+    queryFn: () => api<SavedChat>(`/chats/${id}`),
+    enabled: id !== undefined,
+    staleTime: Infinity, // While it is open, the page itself knows more than the server's copy
+    gcTime: 0,
+  });
 }
 
 export function useAccounts() {

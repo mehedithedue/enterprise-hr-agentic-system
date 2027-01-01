@@ -318,7 +318,12 @@ Both engines must send the same parts, so the screen never knows which one is ru
     "started_at": "2027-01-04T14:05:00Z",
     "duration_ms": 812,
     "changes_data": false,
-    "facts": { "mode": "hybrid", "sections_found": 4, "limited": false },
+    "facts": {
+      "mode": "hybrid",
+      "embedding_model": "text-embedding-3-small",
+      "sections_found": 4,
+      "limited": false
+    },
     "source_ids": ["5f0a..."]
   }
 }
@@ -332,13 +337,14 @@ Both engines must send the same parts, so the screen never knows which one is ru
 
 | `tool` | Facts |
 |---|---|
-| `search_policies` | `mode`, `sections_found`, `limited` |
+| `search_policies` | `mode`, `embedding_model`, `sections_found`, `limited` |
 | `get_profile` | None |
 | `get_leave_balance` | `year` |
 | `get_payroll_summary` | `period` |
 | Any tool that failed | Also `problem`: `unavailable` or `timed_out`, and `then`: `tried_again`, `used_backup` or `went_on_without` |
 
 - A fact that isn't known yet is `null`, such as `sections_found` while the search runs.
+- `embedding_model` is the model that really compared the question, so it names the backup when that one took over. It is `null` when no model did.
 - A salary amount is never in a step.
 - Searching for a private policy gives the same facts, counts and words as searching for one that doesn't exist.
 

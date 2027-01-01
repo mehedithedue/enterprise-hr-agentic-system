@@ -116,7 +116,7 @@ One panel with two sections, one above the other, and no tabs. It shows the sele
 | Stopped | That it was stopped |
 
 - There is no "pending" state, because the assistant doesn't know its next steps. Each state has an icon and words, never only a colour.
-- Opening a step shows up to 5 labelled facts chosen for that tool, such as the search mode, sections found, leave year or pay period. [API.md](API.md#steps) has the list.
+- Under each step are up to 5 labelled facts chosen for that tool, such as the tool's name, search mode, embedding model, sections found, leave year or pay period. They are open at first, and can be folded away. [API.md](API.md#steps) has the list.
 - When search was limited, its step says so, and the answer never claims that no policy exists.
 - Only a step that changes data gets a label: "Needs your Confirm".
 - Source markers in the answer are small numbered buttons, at least 24 by 24. Clicking one opens the panel and highlights that source: policy title, policy ID, version, section and page, with a link to the PDF at that page.

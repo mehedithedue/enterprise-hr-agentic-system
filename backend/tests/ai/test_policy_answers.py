@@ -22,7 +22,7 @@ from app.ai.rag.retrieval.hybrid_search import SearchMode
 from app.models import PolicyCategory, Readers, TicketCategory
 from app.services.permissions import Actor
 from app.services.policies import PolicyService
-from tests.fakes import FakeEmbedder, FakeLanguageModel
+from tests.fakes import FakeEmbedder, FakeLanguageModel, FakeVectorStore
 from tests.pdfs import make_pdf
 
 LEAVE = """# Annual Leave
@@ -90,7 +90,7 @@ def test_an_answer_names_its_policy_and_section(publish: Publish, ask: Ask):
     assert isinstance(running, Step) and isinstance(done, Step)
     assert (running.status, running.facts) == ("running", PolicySearch(SearchMode.HYBRID))
     assert (done.id, done.status) == (running.id, "done")
-    assert done.facts == PolicySearch(SearchMode.HYBRID, len(sources))
+    assert done.facts == PolicySearch(SearchMode.HYBRID, len(sources), embedding_model="model")
     assert done.duration_ms is not None
     source = sources[0]
     assert isinstance(source, Source)
@@ -164,6 +164,27 @@ def test_a_hidden_policy_looks_like_one_that_does_not_exist(
     assert hidden == shown("What does HR-NOPE-002 say?")
     assert hidden[-2:] == [Text(NOT_FOUND), OFFER]
     assert model.asked_to_write == []
+
+
+def test_the_step_names_the_backup_when_it_did_the_search(
+    session: Session, actor: Callable[[str], Actor], model: FakeLanguageModel
+):
+    main, backup = FakeEmbedder("fake:main"), FakeEmbedder("fake:org/backup")
+    policies = PolicyService(
+        session, actor("hana"), PolicyIndex(main, FakeVectorStore(), backup=backup)
+    )
+    pdf = make_pdf(LEAVE)
+    day = date(2027, 1, 1)
+    policy = policies.create(
+        "Leave", PolicyCategory.LEAVE, "1.0", day, Readers.EVERYONE, "a.pdf", pdf
+    )
+    policies.publish(policy.id)
+    main.broken = True
+
+    _, done, *_ = PolicyAnswers(AnsweringModel(model), policies).answer("unused vacation days")
+
+    assert isinstance(done, Step) and isinstance(done.facts, PolicySearch)
+    assert (done.facts.embedding_model, done.facts.limited) == ("org/backup", False)
 
 
 def test_a_limited_search_never_says_that_nothing_exists(ask: Ask, embedder: FakeEmbedder):

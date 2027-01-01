@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.ai.rag.chunking.chunks import Chunk
-from app.ai.rag.embedding.index import PolicyIndex
+from app.ai.rag.embedding.index import Closest, PolicyIndex
 from app.errors import AppError
 from tests.fakes import FakeEmbedder, FakeVectorStore
 
@@ -42,7 +42,9 @@ def test_the_backup_searches_its_own_vectors_when_the_main_model_is_down(
     assert set(vectors.spaces) == {"fake:main", "fake:backup"}
     main.broken = True
 
-    assert both.search("vacation days", [stored.policy_id], 5) == [section(stored)]
+    assert both.search("vacation days", [stored.policy_id], 5) == Closest(
+        [section(stored)], "fake:backup"
+    )
     assert backup.asked[-1] == "vacation days"
 
 
@@ -52,7 +54,9 @@ def test_the_backup_is_not_asked_while_the_main_model_works(
     stored = chunk()
     both.add([stored])
 
-    assert both.search("vacation days", [stored.policy_id], 5) == [section(stored)]
+    assert both.search("vacation days", [stored.policy_id], 5) == Closest(
+        [section(stored)], "fake:main"
+    )
     assert "vacation days" not in backup.asked
 
 
@@ -61,7 +65,7 @@ def test_the_backup_only_looks_in_the_policies_it_is_given(both: PolicyIndex, ma
     both.add([hidden, open_to_all])
     main.broken = True
 
-    assert both.search("vacation days", [open_to_all.policy_id], 5) == []
+    assert both.search("vacation days", [open_to_all.policy_id], 5).section_ids == []
 
 
 def test_search_is_down_when_both_models_are(

@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from uuid import UUID
 
 from app.ai.ports import AIError, Embedder, Vector, VectorStore
@@ -12,6 +13,12 @@ log = logging.getLogger(__name__)
 # A first guess for text-embedding-3-small. Task 6.8 chooses it with the 40 test questions. Another
 # model scores differently, so choose it again after a change.
 CUT_OFF = 0.3
+
+
+@dataclass(frozen=True)
+class Closest:
+    section_ids: list[UUID]  # Best first
+    model: str  # The one that compared them: the main model or its backup
 
 
 class PolicyIndex:

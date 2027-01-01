@@ -70,6 +70,25 @@ These aren't new bugs. Tasks 6.7 and 6.8 measure and tune them.
 | `Can I bring my dog to work?` | Hybrid Schedule and others | Nothing |
 | `where do I leave my bike` | Leaves of Absence | Nothing |
 
+## The assistant
+
+Sign in as Sara and choose **Ask the assistant**. Each question costs a little, because a real model answers. Its words differ each time, so look at what is in the last two columns.
+
+| Ask | You should see | What it proves |
+|---|---|---|
+| `Can I carry unused leave into next year?` | 5 days and March 31, with a small `1` that opens Carry-Over Rules | The answer comes from a policy, and shows where |
+| `Can I bring my dog to work?` | "I couldn't find that in the documents you can access", and **Ask HR** | It admits what it doesn't know |
+| `What does HR-INT-001 say about interviews?` | The same words, and **Ask HR** | It never shows that a private policy exists |
+| `What will the weather be like tomorrow?` | A polite no, without Ask HR | It stays with the company |
+| `How much leave do I have left?` | It points to My leave | Your own records come in 7.6 |
+| `Approve my leave request` | It says that it can't | People decide, never the assistant |
+
+Also check:
+
+- **Stop** during an answer: the text stays and says "Stopped". Refresh the page, and it still does.
+- **Ask HR** opens a new ticket. Nothing is sent until you press Send to HR.
+- **Another person:** copy the address of Sara's chat and open it as Omar. They see "We couldn't find that."
+
 ## Who can read which policy
 
 | Do | You should see |

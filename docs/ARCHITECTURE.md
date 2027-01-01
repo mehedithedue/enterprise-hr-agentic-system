@@ -597,7 +597,18 @@ How they connect:
 
 - **`frontend/src/api/client.ts`** sends requests and turns every error into one shape.
 - **`frontend/src/api/queries.ts`** has one hook for each read or change, using TanStack Query. It remembers answers, so moving between pages is quick.
-- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, policies, support, accounts, notifications and audit.
+- **`frontend/src/features/`** has one folder for each area: sign-in, profile, leave, payroll, policies, support, accounts, notifications, audit and the assistant.
+- **The chat** is the only screen that uses the AI SDK's `useChat`. All of that is in `assistant/chat.ts`:
+
+```
+ first question  -> POST /api/chats, and the address becomes /assistant/{id}
+                 -> POST .../messages with only the new text
+ stream          -> parts -> one line of what it is doing, text, [1] as a button, Ask HR
+ Stop, or leaving the page -> the connection closes, and the server saves the text so far
+ refresh or Back -> GET /api/chats/{id}, drawn by the same code
+```
+
+  An error from the server's stream is shown as written. Any other error gets a fixed sentence, because the library's own text can hold a raw response. The model's text is shown as plain text, never as HTML, a link or an image.
 - **The menu** shows a link only if the server listed that permission. This is for convenience, because the server checks again.
 - **Signing out**, or a session that ends, clears everything remembered, so the next person on that computer can't see it.
 
@@ -677,6 +688,7 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
+- **The chat doesn't remember earlier questions yet.** Each one is answered by itself until 7.7. There is no list of old chats until 7.17, only their address.
 - **A new version of a policy hides old answers that used the old one.** They were right then, but may not be now.
 - **A language model that hangs is slow to give up.** Understanding a message and writing the answer are two calls. With a retry and a backup, each can take about 80 seconds to fail.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.

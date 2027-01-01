@@ -9,13 +9,14 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  MessageSquareText,
   UserRound,
   UsersRound,
   WalletCards,
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useMatch, useNavigate } from "react-router";
 
 import { useNotifications, useSignOut } from "../api/queries";
 import type { Me } from "../api/types";
@@ -67,6 +68,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const signOut = useSignOut();
   const navigate = useNavigate();
+  const isChat = useMatch("/assistant/*") !== null; // It uses the full height and width
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
@@ -94,6 +96,18 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <div className="mb-8 hidden h-9 items-center px-3 lg:flex">
           <Logo />
         </div>
+        {me.permissions.includes("chat.use") && (
+          <NavLink
+            to="/assistant"
+            onClick={() => setOpen(false)}
+            className={({ isActive }) =>
+              `${row} mb-4 shrink-0 font-medium shadow-control ${isActive ? "bg-raised" : "bg-card hover:bg-raised"}`
+            }
+          >
+            <MessageSquareText {...icon} />
+            Ask the assistant
+          </NavLink>
+        )}
         <div className="space-y-1" onClick={() => setOpen(false)}>
           <MenuLink to="/">
             <UserRound {...icon} />
@@ -173,9 +187,13 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </div>
       </nav>
 
-      <main className="min-w-0 px-4 py-8 sm:px-8 lg:py-12">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
+      {isChat ? (
+        <main className="h-[calc(100dvh-3.5rem)] min-w-0 lg:h-dvh">{children}</main>
+      ) : (
+        <main className="min-w-0 px-4 py-8 sm:px-8 lg:py-12">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      )}
     </div>
   );
 }

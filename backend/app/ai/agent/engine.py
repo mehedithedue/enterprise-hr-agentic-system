@@ -23,6 +23,7 @@ class PolicySearch:
     mode: SearchMode
     sections_found: int | None = None
     limited: bool = False
+    embedding_model: str | None = None  # None when search by meaning wasn't used
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ import { AccountsPage } from "./features/accounts/AccountsPage";
 import { AuditPage } from "./features/audit/AuditPage";
 import { ChangePasswordPage, FirstPasswordPage } from "./features/auth/ChangePasswordPage";
 import { SignInPage } from "./features/auth/SignInPage";
+import { AssistantPage } from "./features/assistant/AssistantPage";
 import { AllLeavePage } from "./features/leave/AllLeavePage";
 import { ApprovalsPage } from "./features/leave/ApprovalsPage";
 import { LeavePage } from "./features/leave/LeavePage";
@@ -49,6 +50,7 @@ function Screens() {
     <Shell me={me}>
       <Routes>
         <Route path="/" element={<ProfilePage me={me} />} />
+        <Route path="/assistant/:chatId?" element={<AssistantPage />} />
         <Route path="/leave" element={<LeavePage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/everyones-leave" element={<AllLeavePage />} />

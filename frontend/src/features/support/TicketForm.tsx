@@ -10,13 +10,17 @@ import { Panel } from "../../components/Panel";
 import { CATEGORIES } from "./words";
 
 export function TicketForm({
+  about,
   onClose,
   onCreated,
 }: {
+  about: string | null; // A category from the address, so it can be anything
   onClose: () => void;
   onCreated: (ticket: Ticket) => void;
 }) {
-  const [category, setCategory] = useState<TicketCategory>("policy");
+  const [category, setCategory] = useState<TicketCategory>(
+    about && about in CATEGORIES ? (about as TicketCategory) : "policy",
+  );
   const [summary, setSummary] = useState("");
   const create = useCreateTicket();
   const mistakes = create.error ? asApiError(create.error).fields : {};

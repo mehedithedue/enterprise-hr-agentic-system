@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { useTickets } from "../../api/queries";
 import type { Me, Ticket } from "../../api/types";
@@ -39,7 +40,8 @@ function Row({ ticket, onAnswer }: { ticket: Ticket; onAnswer?: () => void }) {
 
 export function SupportPage({ me }: { me: Me }) {
   const { data, error, refetch } = useTickets();
-  const [open, setOpen] = useState<string | null>(null); // A ticket's ID, or "new"
+  const about = useSearchParams()[0].get("new"); // The assistant's offer: /support?new=policy
+  const [open, setOpen] = useState<string | null>(about && "new"); // A ticket's ID, or "new"
   const [message, setMessage] = useState("");
   const mayAnswer = me.permissions.includes("ticket.update");
   const answering = data?.items.find((ticket) => ticket.id === open);
@@ -96,6 +98,7 @@ export function SupportPage({ me }: { me: Me }) {
         </div>
         {open === "new" && (
           <TicketForm
+            about={about}
             onClose={close}
             onCreated={({ reference }) =>
               finish(`HR has your ticket, ${reference}. You'll see the reply here.`)

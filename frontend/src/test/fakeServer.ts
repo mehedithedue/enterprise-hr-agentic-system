@@ -17,8 +17,49 @@ export interface Call {
   headers: Headers;
 }
 
-type Answer = { status?: number; body?: unknown } | "unreachable";
+type Answer = { status?: number; body?: unknown; stream?: LiveAnswer } | "unreachable";
 type Routes = Record<string, Answer | (() => Answer)>;
+
+/** An answer of the assistant that the test sends part by part. */
+export class LiveAnswer {
+  stopped = false; // The browser closed the connection
+  private controller!: ReadableStreamDefaultController<Uint8Array>;
+  private readonly body = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      this.controller = controller;
+    },
+  });
+
+  open(signal?: AbortSignal | null): Response {
+    signal?.addEventListener("abort", () => {
+      this.stopped = true;
+      this.controller.error(signal.reason);
+    });
+    return new Response(this.body, { headers: { "Content-Type": "text/event-stream" } });
+  }
+
+  sendLine(line: string) {
+    this.controller.enqueue(new TextEncoder().encode(`data: ${line}\n\n`));
+  }
+
+  send(...parts: object[]) {
+    for (const part of parts) this.sendLine(JSON.stringify(part));
+  }
+
+  write(...pieces: string[]) {
+    for (const delta of pieces) this.send({ type: "text-delta", id: "text-1", delta });
+  }
+
+  end(last: object = { type: "finish" }) {
+    this.send(last);
+    this.sendLine("[DONE]");
+    this.controller.close();
+  }
+
+  breakOff() {
+    this.controller.error(new TypeError("network error"));
+  }
+}
 
 /** Answers `fetch` from a list such as `"GET /api/auth/me"`, and remembers each call. */
 export function fakeServer(routes: Routes): { routes: Routes; calls: Call[] } {
@@ -38,6 +79,8 @@ export function fakeServer(routes: Routes): { routes: Routes; calls: Call[] } {
     if (!found) throw new Error(`The test has no answer for ${route}`);
     const answer = typeof found === "function" ? found() : found;
     if (answer === "unreachable") throw new TypeError("Failed to fetch");
+
+    if (answer.stream) return answer.stream.open(options.signal);
 
     const status = answer.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(answer.body), { status });
@@ -59,6 +102,7 @@ export const sara: Me = {
   role: "employee",
   must_change_password: false,
   permissions: [
+    "chat.use",
     "profile.read",
     "profile.update_contact",
     "leave_balance.read",
@@ -74,7 +118,7 @@ export const maya: Me = {
   email: "maya@example.com",
   role: "manager",
   must_change_password: false,
-  permissions: ["profile.read", "leave_balance.read", "leave_request.decide"],
+  permissions: ["chat.use", "profile.read", "leave_balance.read", "leave_request.decide"],
 };
 
 export const hana: Me = {
@@ -84,6 +128,7 @@ export const hana: Me = {
   role: "hr_admin",
   must_change_password: false,
   permissions: [
+    "chat.use",
     "profile.read",
     "ticket.create",
     "ticket.update",
@@ -103,6 +148,7 @@ export const alex: Me = {
   role: "system_admin",
   must_change_password: false,
   permissions: [
+    "chat.use",
     "profile.read",
     "account.manage",
     "policy.read",

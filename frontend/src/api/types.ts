@@ -1,3 +1,5 @@
+import type { ChatMessage } from "../features/assistant/chat";
+
 /** The shapes in docs/API.md. When a field changes there, change it here. */
 
 export type Role = "employee" | "manager" | "hr_admin" | "system_admin";
@@ -196,4 +198,11 @@ export interface Payroll {
   currency: string;
   pay_date: string;
   bank_account_last4: string;
+}
+
+export interface SavedChat {
+  id: string;
+  title: string | null;
+  updated_at: string;
+  messages: ChatMessage[]; // The same parts as the live answer
 }

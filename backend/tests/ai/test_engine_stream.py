@@ -85,7 +85,12 @@ def test_pieces_of_text_become_one_block():
 def test_a_step_is_sent_again_in_full_when_it_ends():
     running = Step(STEP, PolicySearch(SearchMode.HYBRID), "running", NOW)
     done = Step(
-        STEP, PolicySearch(SearchMode.HYBRID, 4), "done", NOW, duration_ms=812, source_ids=(SOURCE,)
+        STEP,
+        PolicySearch(SearchMode.HYBRID, 4, embedding_model="model"),
+        "done",
+        NOW,
+        duration_ms=812,
+        source_ids=(SOURCE,),
     )
 
     _, first, second, _ = parts_of(get(FakeEngine(running, done)).text)
@@ -99,7 +104,12 @@ def test_a_step_is_sent_again_in_full_when_it_ends():
             "started_at": "2027-01-04T14:05:00Z",
             "duration_ms": None,
             "changes_data": False,
-            "facts": {"mode": "hybrid", "sections_found": None, "limited": False},
+            "facts": {
+                "mode": "hybrid",
+                "sections_found": None,
+                "limited": False,
+                "embedding_model": None,
+            },
             "source_ids": [],
         },
     }
@@ -107,7 +117,12 @@ def test_a_step_is_sent_again_in_full_when_it_ends():
     assert second["data"] == first["data"] | {
         "status": "done",
         "duration_ms": 812,
-        "facts": {"mode": "hybrid", "sections_found": 4, "limited": False},
+        "facts": {
+            "mode": "hybrid",
+            "sections_found": 4,
+            "limited": False,
+            "embedding_model": "model",
+        },
         "source_ids": [str(SOURCE)],
     }
 
