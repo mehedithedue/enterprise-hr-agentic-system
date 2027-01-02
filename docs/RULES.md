@@ -68,7 +68,7 @@ HR chooses the readers when adding a policy. There is no default, so nobody publ
 - **No answer and no permission look the same.** When a question is about the company but nothing the person may read answers it, the assistant says that sentence and offers a ticket to HR. It never says which of the two it was.
 - **A question that has nothing to do with the company** gets a polite no, without a ticket. HR can't help with the weather.
 - **Opening a private policy by its ID** gives `404` and is audited.
-- **Access is checked every time.** When someone stops being a manager, they also lose old chat answers that used those policies.
+- **Access is checked every time.** When someone stops being a manager, they also lose old chat answers that used those policies. The assistant doesn't get those answers to read again either.
 
 ### Choices worth knowing
 

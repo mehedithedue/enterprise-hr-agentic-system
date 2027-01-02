@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.agent.engine import AssistantEngine, Failed, Part, Source, Text, TicketOffer
+from app.ai.ports import Message
 from app.errors import invalid, not_found
 from app.models import (
     AnswerStatus,
@@ -23,6 +24,7 @@ from app.services.permissions import Action, Actor, Record, authorize
 from app.services.policies import can_open
 
 TITLE_LENGTH = 60
+REMEMBERED = 12  # Messages. Enough for a follow-up, and a long chat doesn't cost more each time
 
 
 class ChatService:
@@ -54,6 +56,28 @@ class ChatService:
     def may_still_read(self, message: ChatMessage) -> bool:
         """No, when one of its policies was retired or isn't for this person any more."""
         return all(can_open(self._actor, source.policy) for source in message.sources)
+
+    def earlier_messages(self, chat_id: UUID) -> list[Message]:
+        """What was said before the newest message, oldest first, for the assistant to read.
+
+        An answer from a policy that this person may no longer read is left out, so it can't come
+        back in new words. No transaction is open afterwards.
+        """
+        self._authorize_own()
+        newest_first = self._session.scalars(
+            select(ChatMessage)
+            .join(Chat, ChatMessage.chat_id == Chat.id)
+            .where(Chat.id == chat_id, Chat.employee_id == self._actor.employee_id)
+            .order_by(ChatMessage.created_at.desc())
+            .limit(REMEMBERED + 1)
+        ).all()
+        earlier = [
+            Message(message.role.value, message.text)
+            for message in reversed(newest_first[1:])  # The newest is being answered now
+            if message.text and self.may_still_read(message)
+        ]
+        self._session.commit()
+        return earlier
 
     def delete(self, chat_id: UUID) -> None:
         chat = self._authorized_chat(Action.CHAT_DELETE, chat_id)

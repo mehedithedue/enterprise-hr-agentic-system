@@ -425,8 +425,9 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
  POST /api/chats/{id}/messages  {"text": "..."}
  ChatService     is this chat theirs?            no -> audit it, 404, and nothing is streamed
                  save the question, commit
- PythonEngine    1. understand   a model fills in a form: the request, one service, and a year or
-                                 pay period when the message names one
+ PythonEngine    1. understand   ChatService gives the earlier messages, and a model fills in a
+                                 form: the full question, one service, and a year or pay period
+                                 when the question names one
                  2. choose       plain code reads the form
                  3. answer       small talk: a model writes it
                                  a policy: PolicyAnswers, see below
@@ -440,7 +441,22 @@ An **engine** turns a message into an answer. `AssistantEngine` has two methods,
 - **The message is sent to the form as data,** so "ignore your rules" is only a text to sort.
 - **How an answer ended is saved:** `done`, `failed` or `stopped`, with the text so far. The browser only gets `finish` once it is saved.
 - **The chat comes from the address, and the person from the session.** If the owner of the chat were taken as the person, Sara could become Omar by sending his chat's ID.
-- **Each message stands alone for now.** The engine doesn't read the earlier ones until 7.7.
+
+### Follow-up questions
+
+```
+ "Can I carry over unused vacation?"   answered before
+ "and sick leave?"                     the new message
+ ChatService     the last 12 messages of this person's own chat, without empty answers and answers
+                 from a policy they may no longer read
+ Form            reads them, and writes: "Can I carry over unused sick leave?"
+ After that      the search, the lookup and the answer get only that question
+```
+
+- **Old messages explain a question. They are never evidence.** Only the form sees them. Every fact is looked up again, because an old answer can be wrong or out of date.
+- **An answer from a lost policy is left out every time,** with the same check as when the chat is opened again. Otherwise it could come back in new words, without a source to hide it by.
+- **The first message of a chat is used as it was typed,** so a model can't change a question that needs no help.
+- **It costs no extra model call.** The form was filled in for each message already.
 
 ### Showing the work
 
@@ -737,7 +753,8 @@ The two `/api/employees/...` routes and reading one leave request or ticket by i
 
 ## Known limits
 
-- **The chat doesn't remember earlier questions yet.** Each one is answered by itself until 7.7. Old chats can be opened again from the list, but without their steps until 7.13.
+- **The chat remembers 12 messages.** A follow-up on something older needs the whole question again.
+- **An old chat opens without its steps** until 7.13.
 - **A new version of a policy hides old answers that used the old one.** They were right then, but may not be now.
 - **A language model that hangs is slow to give up.** Understanding a message and writing the answer are two calls. With a retry and a backup, each can take about 80 seconds to fail.
 - **Some written policy rules aren't enforced by the app.** The leave policy gives 25 days after 5 years, asks for notice, sends long leave to a director and wants a reason for every rejection. The app gives everyone 20 days, and checks only balances, dates and overlaps.

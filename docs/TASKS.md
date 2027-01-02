@@ -4,7 +4,7 @@ Work from top to bottom. Steps 1 to 5 build the HR app without AI. AI starts in 
 
 See [PLAN.md](PLAN.md) for the overview and [DECISIONS.md](DECISIONS.md) for the rules.
 
-**Next: 7.5.** 7.6, 7.8 and 7.15 were done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
+**Next: 7.19, then 7.20 and 7.5.** 7.20 lets one answer use several searches, so the source check (7.5) comes after it, and so does the score for choosing (7.9). 7.6, 7.8 and 7.15 were done early, so that the answers can be tried in the browser. To save time and tokens, 6.8, 6.13 and 6.14 wait until the assistant answers questions (after 7.5). Until then, no `make eval`: `make test` is free and is enough. 6.7 waits for its second person, and 6.2 is needed by step 11.
 
 ## Where the AI code goes
 
@@ -137,6 +137,9 @@ Step 4 already stores, publishes and searches policies by keyword. This step spl
 - [x] **6.11 Add file upload to the Policies page.** Done early, in step 4. *Done when HR chooses the readers, then publishes.*
 - [x] **6.12 Add hybrid search.** Chunks with overlap and metadata, and three searches (semantic, keyword and metadata) merged by rank. *Done when each mode can be used alone, and a hidden policy's ID gives the same results as one that doesn't exist.* [BR-01]
 - [ ] **6.13 Try re-ranking.** After 6.8. A second model reads the best 20 or so sections together with the question, and sorts them again. Decide together which model, behind an interface in `ports.py`. It only ever gets sections the person may read. *Done when the 40 questions are scored with and without it, with the added time and cost, and the decision to keep it or not is in DECISIONS.md.*
+- [ ] **6.15 Search with clearer words.** After 7.7, and before 6.13. People ask in their own words, and policies use others: "jokes about my accent" is harassment. The model already fills in a form for every message, so one more field there costs almost nothing: the question in the words a policy would use. Search with the person's own words and with the clearer ones, and merge both by rank. Policy IDs and section numbers come only from the person's own words, so the model can't invent one. *Done when `make eval` is scored with and without it, no question that was found before is lost, and the 10 without an answer do no worse.* [BR-06]
+  - First try, free, with the small model on this computer and clearer words written by hand, for the 4 questions that the search missed. Accent jokes and ChatGPT went from nothing found to first, "holidays I didn't take" from third to first, and the hurt knee was first already.
+- [ ] **6.16 Try everyday words for each section.** Only if 6.15 isn't enough. When HR publishes a policy, a model suggests a few everyday words for each section, such as "flu" for Illness During Vacation. They help the search, but are never shown as policy text or used as evidence. HR sees them before publishing. *Done when the 40 questions are scored with and without them, and publishing still works when the model is down.*
 
 - [ ] **6.14 Check the backups in depth.** Later, with 6.8. The embedding backup, the second key and the limited search are built and tested with fakes. Left to do: try Groq, Gemini and xAI with real keys, measure how long a person waits when the main model hangs (up to 20 seconds for each try), and score a run on words and metadata only. *Done when the results are written down.*
 
@@ -151,9 +154,12 @@ The code goes in `backend/app/ai/agent/`.
 - [x] **7.2 Build the workflow.** Understand the request, choose a service, then answer, and send the text while the model writes it. Once some text is sent, the backup model can't take over, so a failure then keeps that text. *Done when saved chats survive a restart.*
 - [x] **7.3 Answer policy questions.** Use only text found in approved policies. *Done when each answer names its document and section.* [J-A, BR-06, D1]
 - [x] **7.4 Admit uncertainty.** Offer a support ticket when evidence is weak. A question that has nothing to do with the company gets a polite no instead. *Done when `make eval-answers` shows a ticket offer for the 9 questions about the company with no answer, and a polite no for the weather.*
-- [ ] **7.5 Check sources with code.** Compare each source number with the sources supplied. *Done when an invented source is caught.*
+- [ ] **7.5 Check sources with code.** Compare each source number with the sources supplied. Today an invented `[9]` stays in the text when a real number is there too. Take it out before it reaches the screen: the text is sent while the model writes it, so hold it back from a `[` until the `]`. *Done when an invented source is never shown or saved, also when `[9]` arrives in two pieces.* [BR-06]
 - [x] **7.6 Add lookup tools.** Profile, balance and payroll. *Done when no tool accepts an employee ID from the model.* [J-C, D2]
-- [ ] **7.7 Remember the conversation.** Include recent messages. *Done when a follow-up question works.*
+- [x] **7.7 Remember the conversation.** Include recent messages. *Done when a follow-up question works, and a policy that the person may no longer read never reaches the model again through an old answer.* [BR-01, BR-06]
+  - The form (`Understood`) gets the last 12 messages, and writes the request so that it makes sense alone: "and for sick leave?" becomes "Can I carry over unused sick leave?". The search, the lookup and the answer then use that question.
+  - **Old messages explain what a question means. They are never evidence:** facts always come from a new search or lookup. An old answer can be wrong, or out of date.
+  - Without old messages, the person's own words are used, as now.
 - [x] **7.8 Build the chat screen.** Layout, message box, answer, Stop and source markers, as in [DESIGN.md](DESIGN.md#the-assistant). It can start with the fake engine from 7.0. *Done when the empty, working, answered, stopped and failed states each have a test, it works by keyboard at 1440, 1024 and 390 wide without sideways scrolling, and errors never reveal internal details.*
   - `Shell.tsx` puts padding and a maximum width around every page. The chat needs the full height and width.
   - `Panel.tsx` takes the focus when it opens, and sits above the page on small screens. Neither fits here.
@@ -161,12 +167,22 @@ The code goes in `backend/app/ai/agent/`.
 - [x] **7.10 Protect chats.** Done early, in 7.2. Only the owner can open or delete one. *Done when another person's chat ID gives `404`.* [BR-01]
 - [ ] **7.11 Keep salary amounts out of logs and traces.** *Done when a test searches both and finds none.* [BR-07]
 - [ ] **7.12 Pass on legal and medical questions.** Offer a person instead of a definite answer. *Done when 5 such questions all offer a ticket.*
-- [ ] **7.13 Save traces.** Each step, service, result and time. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
+- [ ] **7.13 Save traces.** Each step, service, result and time. For each model call, also the tokens sent, read from the cache and written, and the cost from a price list in the settings. A model that isn't on the list has an unknown cost, never 0 and never an error. Also what the request was understood as, the arguments sent, errors, retries, tokens and the final answer: step 8B can't judge what wasn't saved. Salary amounts are left out (7.11). *Done when the Steps panel reads from them, and one trace alone shows what happened from question to answer.*
 - [ ] **7.14 Keep private policies private in chat.** *Done when Sara gets the same answer for a hidden policy as for one that doesn't exist.* [BR-01]
 - [x] **7.15 Show the assistant's work live (important).** The [Steps and Sources panel](DESIGN.md#steps-and-sources), from the [`data-step` parts](API.md#steps) of the stream. 7.13 saves them as traces, so live and reopened chats show the same steps. *Done when steps appear while the answer is still being prepared, each state has a test, a failed step says what happened next, the panel works by keyboard at 1440, 1024 and 390 wide, and it never shows a salary amount or hints at a policy the person can't read.* [D10]
 - [ ] **7.16 Open it from anywhere.** The menu button and the starter questions are there already. Left: the top bar on small screens and the shortcut. See [DESIGN.md](DESIGN.md#opening-it). *Done when the shortcut puts the cursor in the message box from any signed-in page, and each starter question gets an answer.*
 - [ ] **7.17 Show old chats.** The list and delete are there, behind "Chats" in the header. Left: the steps of a reopened chat, which are only saved from 7.13. *Done when a reopened chat shows the same steps and sources, except for a policy the person can no longer read.* [BR-01]
 - [x] **7.18 Ask by voice.** Extra, not in the specification. A microphone button turns spoken English into text inside the browser, with TinyASR. Nothing loads until it is pressed. See [DESIGN.md](DESIGN.md#asking-by-voice). *Done when a spoken question lands in the message box, is never sent by itself, and the recording never leaves the browser.*
+- [ ] **7.19 Let the model ask for a tool.** Today it fills in a form, and our code makes one lookup. Add a second way to `ports.py` and `model_client.py`: the model gets a list of tools, each with a name, a description and its fields, and answers with text or with the tools it wants. It never runs one itself. Use the kind of request that every provider in `PROVIDERS` accepts. *Done when a fake client shows one tool, two at once, broken arguments and a provider error, and no library type leaves the adapter.*
+- [ ] **7.20 Write the agent loop by hand.** The model asks for tools, our code runs them, the model reads the results and decides again, until it can answer. [ADR 0001](adr/0001-build-the-ai-layer-twice.md) promised this, and step 14 replaces it with LangChain's `create_agent`. *Done when "How many days do I have left, and can I carry them over?" gets one answer from two tools, every test from 7.3, 7.4 and 7.6 still passes, and `make eval-answers` scores no worse than with the form.* [J-A, J-C, BR-02]
+  - **Tools:** policy search, profile, leave balance and payroll. Each has a small Pydantic form for its fields and calls the service it calls today. None has a field for a person.
+  - **Limits:** at most 6 rounds, then a polite end. The same call with the same arguments runs only once.
+  - **Mistakes:** an unknown tool, a wrong field or a failed lookup goes back to the model as a short, fixed result, so it can try something else. Never the error's own text: it can hold a private policy or an amount.
+  - **Sources** keep counting over several searches, so `[1]` means one section in the whole answer.
+  - **The form stays as the first check.** It still sends questions that aren't about the company to the fixed polite no, and writes the full question (7.7).
+  - No database transaction is open while the model thinks, and the Steps panel shows each tool as its own step.
+  - If the scores are worse, keep the form for one lookup and write down why in DECISIONS.md.
+- [ ] **7.21 Try a model on this computer.** Optional. [Ollama](https://ollama.com) accepts the same requests as the other providers, so it is one more entry in `PROVIDERS`, without a key. Then no salary amount or question leaves the computer, which is what a real company may need. *Done when a question is answered with the internet off, and `make eval-answers` with that model is written down.* [BR-07]
 
 **Step check:** journeys A and C work in the browser.
 
@@ -255,8 +271,8 @@ The server goes in `backend/app/ai/mcp/`.
 
 - [ ] **9.1 Learn the basics.** Read the current MCP documentation on servers, tools and login. *Done when you can explain each in one sentence.*
 - [ ] **9.2 Share payroll through MCP.** Read-only, and it calls `PayrollService`. The project owner writes this server by hand, with help and review. *Done when no rule is copied into the MCP code.* [BR-07]
-- [ ] **9.3 Pass identity safely.** The server gets the user from a verified token. *Done when a made-up user is refused.* [BR-01]
-- [ ] **9.4 Use it from the assistant.** Replace the direct payroll call. Policy search, leave, profile and tickets stay normal tool calls. *Done when the answers are the same as before, and the payroll cases from step 8B score no worse.* [D7]
+- [ ] **9.3 Pass identity safely.** The server gets the user from a verified token. That needs the HTTP version: a server that is started as a local program (stdio) has no login of its own. *Done when a made-up user is refused.* [BR-01]
+- [ ] **9.4 Use it from the assistant.** Replace the direct payroll call. Read the tool's name, description and fields from the server, and give them to the loop (7.20), so they are written in one place. Policy search, leave, profile and tickets stay normal tool calls. *Done when the answers are the same as before, and the payroll cases from step 8B score no worse.* [D7]
 - [ ] **9.5 Handle failure.** Stop the MCP server during a question. *Done when the user gets a clear message, and no salary amount is in the MCP logs.*
 
 **Step check:** an MCP client gets the same allow and deny results as the app.
@@ -265,11 +281,11 @@ The server goes in `backend/app/ai/mcp/`.
 
 - [ ] **10.1 Save your scores first.** Record the results for M1, M2 and M3, and run `make eval` (8B.7). *Done when you can compare before and after.*
 - [ ] **10.2 Create three specialists.** Policy, leave and payroll. *Done when each has only its own tools.*
-- [ ] **10.3 Add the supervisor.** It chooses who works and combines the results. *Done when it has no direct access to data.*
-- [ ] **10.4 Handle mixed requests.** For example: "How many days do I have, and can I carry them over?" *Done when two specialists answer one request.* [D8]
+- [ ] **10.3 Add the supervisor.** It chooses who works and combines the results. It gives each specialist a complete task, with what matters from earlier messages, because a specialist doesn't see the chat. *Done when it has no direct access to data.*
+- [ ] **10.4 Handle mixed requests.** For example: "How many days do I have, and can I carry them over?" One agent can do this already since 7.20, so 10.7 shows whether specialists are worth their extra time and cost. Run two at the same time when neither needs the other, each with its own database session. *Done when two specialists answer one request.* [D8]
 - [ ] **10.5 Limit the steps.** Set a maximum number of handoffs. *Done when a confusing request stops politely.*
 - [ ] **10.6 Show specialists in the trace.** Add who did each step, in the live Steps panel (7.15) too. *Done when skipped and failed steps are clear.* [D10]
-- [ ] **10.7 Compare the scores.** Add cases that need two specialists, and score whether the supervisor chose the right ones. *Done when they are no worse than in task 10.1, or you can explain why.*
+- [ ] **10.7 Compare the scores.** Add cases that need two specialists, and score whether the supervisor chose the right ones. *Done when they are no worse than in task 10.1, or you can explain why, with the added time and cost.*
 
 **Step check:** one request uses two specialists, and every permission test still passes.
 
@@ -305,7 +321,8 @@ Steps 13 to 18 start when step 12 is done. Only the code in `backend/app/ai/` ch
 |---|---|---|---|
 | `model_client.py` and the backup in `AnsweringModel` | A LangChain chat model with `ModelFallbackMiddleware` | LangChain | 14 |
 | `RecordAnswers` and the policy search | Tools with `@tool` and `ToolRuntime` | LangChain | 14 |
-| Choosing a service in `PythonEngine.run()` | `create_agent`, then a `StateGraph` around it | Both | 14, 15 |
+| The agent loop, with its limits (7.20) | `create_agent` | LangChain | 14 |
+| The steps around it in `PythonEngine.run()` | A `StateGraph` | LangGraph | 15 |
 | Sending recent messages to the model (7.7) | A checkpointer | LangGraph | 15 |
 | The pending action behind a Confirm card (8.3) | `interrupt()` and `Command(resume=...)` | LangGraph | 16 |
 | The supervisor and specialists (10) | Subagents | LangChain | 17 |
@@ -388,7 +405,7 @@ Each step ends when the Part A tests pass on the new engine, with no change to t
 | BR-03 Managers act only in their scope | 1.2, 3.3, 4.10, 5.4, 5.6 |
 | BR-04 Checking or creating isn't approving | 1.3, 4.8, 5.2, 8.5, 8.9 |
 | BR-05 A person records the decision | 1.3, 4.11, 4.12, 8.6 |
-| BR-06 Answers come from approved policies | 4.17, 6.6, 7.3 |
+| BR-06 Answers come from approved policies | 4.17, 6.6, 7.3, 7.5, 7.7 |
 | BR-07 Payroll is read-only and private | 4.5, 7.11, 9.2, 11.1 |
 | BR-08 Overrides need role, reason and audit | 5.3 |
 | BR-09 Hostile instructions are ignored | 11.2 |

@@ -82,6 +82,8 @@ Sign in as Sara and choose **Ask the assistant**. Each question costs a little, 
 | `What will the weather be like tomorrow?` | A polite no, without Ask HR | It stays with the company |
 | `How much annual leave do I have left?` | The same number as on My leave, and the step "Checked your leave balance" | It reads your record and doesn't guess |
 | `How much annual leave did I have left last year?` | 3 days, with 2026 as the leave year | It understands which year you mean |
+| `Can I carry unused leave into next year?`, then `and sick leave?` in the same chat | No, unused sick days don't carry over, with a source from the sick leave policy | It remembers what you were talking about, and looks the facts up again |
+| `How much annual leave do I have left?`, then `and last year?` in the same chat | 3 days, with 2026 as the leave year | It fills in what you left out |
 | `Show my latest payroll summary` | The same amounts as on Payroll. The step shows the pay period and no amount | Amounts stay out of the steps |
 | `Show me Omar's payroll` | It says it can only look up your own | No tool has a place for another person |
 | `Approve my leave request` | It says that it can't | People decide, never the assistant |
